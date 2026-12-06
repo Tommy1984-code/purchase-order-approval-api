@@ -1,0 +1,21 @@
+[project]
+name = "purchase-approval-api"
+version = "1.0.0"
+description = "FastAPI middleware for Microsoft Dynamics NAV 2015 Purchase Order approvals"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "live: tests that call a real NAV instance",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
