@@ -39,8 +39,8 @@ Edit `.env`:
 
 ```dotenv
 NAV_BASE_URL=http://navhost:7047
-NAV_INSTANCE=ASKU
-NAV_COMPANY=ASKU PLC
+NAV_INSTANCE=MYINSTANCE
+NAV_COMPANY=Example Company
 SESSION_ENCRYPTION_KEY=<generated-fernet-key>
 ENVIRONMENT=production
 DEBUG=false
@@ -178,7 +178,7 @@ For a controlled integration check after changing NAV or network configuration:
 
 ```bash
 sudo -u purchase-api .venv/bin/python -m scripts.nav_live_check \
-  --domain ABG --username <test-user>
+  --domain EXAMPLE --username <test-user>
 ```
 
 The script is read-only and never approves orders.
@@ -224,8 +224,8 @@ Useful direct checks on the API host:
 ```bash
 # DNS and port
 getent hosts navhost
-curl -v --ntlm -u 'ABG\user' \
-  'http://navhost:7047/ASKU/WS/ASKU%20PLC/Codeunit/PurchaseApprovalAPI?wsdl'
+curl -v --ntlm -u 'EXAMPLE\user' \
+  'http://navhost:7047/MYINSTANCE/WS/Example%20Company/Codeunit/PurchaseApprovalAPI?wsdl'
 
 # Application health
 curl -fsS http://127.0.0.1:8000/api/v1/health

@@ -70,8 +70,8 @@ def fault_envelope(message: str, code: str = "soap:Server") -> bytes:
 
 def credentials() -> NavCredentials:
     return NavCredentials(
-        username="seare.misgana",
-        domain="ABG",
+        username="jdoe",
+        domain="EXAMPLE",
         password=SecretStr("s3cret-pass"),
     )
 
@@ -96,7 +96,7 @@ async def test_count_builds_ntlm_request_without_leaking_password(
     assert request["headers"]["Content-Type"].startswith("text/xml")
     assert request["allow_redirects"] is False
     assert request["timeout"] == (5.0, 30.0)
-    assert request["auth"].username == "ABG\\seare.misgana"
+    assert request["auth"].username == "EXAMPLE\\jdoe"
     assert request["auth"].password == "s3cret-pass"
     assert b"s3cret-pass" not in request["data"]
     assert session.closed is True
@@ -113,27 +113,27 @@ async def test_count_builds_ntlm_request_without_leaking_password(
         ),
         (
             "get_order_line_count",
-            ("19PO-000351",),
+            ("PO-1001",),
             "GetOrderLineCount",
-            ["<orderNo>19PO-000351</orderNo>"],
+            ["<orderNo>PO-1001</orderNo>"],
         ),
         (
             "get_order_line",
-            ("19PO-000351", 2),
+            ("PO-1001", 2),
             "GetOrderLineAPI",
-            ["<orderNo>19PO-000351</orderNo>", "<lineIndex>2</lineIndex>"],
+            ["<orderNo>PO-1001</orderNo>", "<lineIndex>2</lineIndex>"],
         ),
         (
             "approve_order",
-            ("19PO-000351",),
+            ("PO-1001",),
             "ApproveOrder",
-            ["<orderNo>19PO-000351</orderNo>"],
+            ["<orderNo>PO-1001</orderNo>"],
         ),
         (
             "reject_order",
-            ("19PO-000351",),
+            ("PO-1001",),
             "RejectOrder",
-            ["<orderNo>19PO-000351</orderNo>"],
+            ["<orderNo>PO-1001</orderNo>"],
         ),
     ],
 )
@@ -162,7 +162,7 @@ async def test_numeric_result_is_parsed(settings: Settings) -> None:
     session = FakeSession([FakeResponse(envelope("GetOrderLineCount", "4"))])
     client = make_client(settings, session)
 
-    assert await client.get_order_line_count(credentials(), "19PO-000351") == 4
+    assert await client.get_order_line_count(credentials(), "PO-1001") == 4
 
 
 async def test_invalid_numeric_result_is_rejected(settings: Settings) -> None:
@@ -175,15 +175,15 @@ async def test_invalid_numeric_result_is_rejected(settings: Settings) -> None:
 
 async def test_json_result_is_returned(settings: Settings) -> None:
     payload = {
-        "item_no": "200008",
-        "description": "Preform 12.8gm Blue",
+        "item_no": "10000",
+        "description": "A4 Paper",
         "quantity": 22,
         "amount_including_vat": 68.82,
     }
     session = FakeSession([FakeResponse(envelope("GetOrderLineAPI", json.dumps(payload)))])
     client = make_client(settings, session)
 
-    result = await client.get_order_line(credentials(), "19PO-000351", 1)
+    result = await client.get_order_line(credentials(), "PO-1001", 1)
 
     assert result == payload
     assert Decimal(str(result["quantity"])) == Decimal("22")
@@ -212,7 +212,7 @@ async def test_soap_fault_becomes_generic_upstream_error(settings: Settings) -> 
     client = make_client(settings, session)
 
     with pytest.raises(NavSoapError) as exc_info:
-        await client.get_order_line_count(credentials(), "19PO-000351")
+        await client.get_order_line_count(credentials(), "PO-1001")
 
     assert "null" not in exc_info.value.message
     assert exc_info.value.message == "The upstream service returned an error"
@@ -295,7 +295,7 @@ async def test_approve_timeout_is_never_retried(settings: Settings) -> None:
     client = make_client(settings, session)
 
     with pytest.raises(NavTimeoutError):
-        await client.approve_order(credentials(), "19PO-000351")
+        await client.approve_order(credentials(), "PO-1001")
 
     assert len(session.calls) == 1
 
@@ -305,7 +305,7 @@ async def test_reject_timeout_is_never_retried(settings: Settings) -> None:
     client = make_client(settings, session)
 
     with pytest.raises(NavTimeoutError):
-        await client.reject_order(credentials(), "19PO-000351")
+        await client.reject_order(credentials(), "PO-1001")
 
     assert len(session.calls) == 1
 
@@ -360,7 +360,7 @@ async def test_password_is_not_logged(
 def test_credentials_repr_hides_password() -> None:
     text = repr(credentials())
 
-    assert "seare.misgana" in text
+    assert "jdoe" in text
     assert "s3cret-pass" not in text
 
 
@@ -371,6 +371,6 @@ async def test_invalid_indexes_are_rejected_before_any_request(settings: Setting
     with pytest.raises(ValueError):
         await client.get_pending_approval(credentials(), 0)
     with pytest.raises(ValueError):
-        await client.get_order_line(credentials(), "19PO-000351", 0)
+        await client.get_order_line(credentials(), "PO-1001", 0)
 
     assert session.calls == []

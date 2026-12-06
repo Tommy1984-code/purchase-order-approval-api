@@ -41,25 +41,25 @@ def test_list_returns_all_pending_orders_with_lines(
     data = body["data"]
     assert body["message"] == "Purchase Orders retrieved successfully"
     assert data["total"] == 2
-    assert [order["order_no"] for order in data["orders"]] == ["19PO-000351", "19PO-000350"]
+    assert [order["order_no"] for order in data["orders"]] == ["PO-1001", "PO-1002"]
 
     first, second = data["orders"]
-    assert first["vendor"] == "Bantayehu Alamirew"
+    assert first["vendor"] == "Acme Supplies"
     assert first["posting_date"] == "2026-12-04"
     assert first["total_amount"] == 68.82
     assert isinstance(first["total_amount"], float)
     assert first["line_count"] == 1
     assert first["items"] == [
         {
-            "item_no": "200008",
-            "description": "Preform 12.8gm Blue",
+            "item_no": "10000",
+            "description": "A4 Paper",
             "quantity": 22.0,
             "amount_including_vat": 68.82,
         }
     ]
 
     assert second["line_count"] == len(second["items"]) == 2
-    assert second["items"][1]["item_no"] == "200009"
+    assert second["items"][1]["item_no"] == "20000"
     assert second["items"][1]["amount_including_vat"] == 40.29
 
 
@@ -78,9 +78,9 @@ def test_list_returns_empty_payload_when_nothing_is_pending(
 def test_order_without_lines_returns_empty_items(
     client: TestClient, seeded: FakeNavClient, auth_headers
 ) -> None:
-    seeded.lines["19PO-000351"] = []
+    seeded.lines["PO-1001"] = []
 
-    response = client.get(f"{APPROVALS_URL}/19PO-000351", headers=auth_headers)
+    response = client.get(f"{APPROVALS_URL}/PO-1001", headers=auth_headers)
 
     assert response.status_code == 200
     order = response.json()["data"]
@@ -91,20 +91,20 @@ def test_order_without_lines_returns_empty_items(
 def test_get_order_is_case_insensitive_and_returns_canonical_number(
     client: TestClient, seeded: FakeNavClient, auth_headers
 ) -> None:
-    response = client.get(f"{APPROVALS_URL}/19po-000351", headers=auth_headers)
+    response = client.get(f"{APPROVALS_URL}/po-1001", headers=auth_headers)
 
     assert response.status_code == 200
     order = response.json()["data"]
-    assert order["order_no"] == "19PO-000351"
+    assert order["order_no"] == "PO-1001"
     assert len(order["items"]) == 1
 
 
 def test_get_order_without_lines_does_not_call_nav_lines(
     client: TestClient, seeded: FakeNavClient, auth_headers
 ) -> None:
-    seeded.lines.pop("19PO-000351")
+    seeded.lines.pop("PO-1001")
 
-    response = client.get(f"{APPROVALS_URL}/19PO-000351", headers=auth_headers)
+    response = client.get(f"{APPROVALS_URL}/PO-1001", headers=auth_headers)
 
     assert response.status_code == 200
     assert "get_order_line" not in operations(seeded)
@@ -113,7 +113,7 @@ def test_get_order_without_lines_does_not_call_nav_lines(
 def test_get_unknown_order_returns_not_found(
     client: TestClient, seeded: FakeNavClient, auth_headers
 ) -> None:
-    response = client.get(f"{APPROVALS_URL}/19PO-999999", headers=auth_headers)
+    response = client.get(f"{APPROVALS_URL}/PO-9999", headers=auth_headers)
 
     body = assert_error(response, 404, "ORDER_NOT_FOUND")
     assert "not found" in body["message"].casefold()
@@ -122,39 +122,39 @@ def test_get_unknown_order_returns_not_found(
 def test_approve_verifies_pending_status_then_calls_nav(
     client: TestClient, seeded: FakeNavClient, auth_headers
 ) -> None:
-    response = client.post(f"{APPROVALS_URL}/19PO-000351/approve", headers=auth_headers)
+    response = client.post(f"{APPROVALS_URL}/PO-1001/approve", headers=auth_headers)
 
     assert response.status_code == 200
     body = response.json()
     assert body["message"] == "Purchase Order approved"
-    assert body["data"]["order_no"] == "19PO-000351"
+    assert body["data"]["order_no"] == "PO-1001"
     assert body["data"]["result"] == {
         "success": True,
         "message": "Purchase Order approved",
     }
-    assert seeded.approved == ["19PO-000351"]
+    assert seeded.approved == ["PO-1001"]
     assert operations(seeded)[-1] == "approve_order"
     assert operations(seeded).index("get_pending_approval") < operations(seeded).index(
         "approve_order"
     )
-    assert set(seeded.identities) == {"ABG\\seare.misgana"}
+    assert set(seeded.identities) == {"EXAMPLE\\jdoe"}
 
 
 def test_reject_verifies_pending_status_then_calls_nav(
     client: TestClient, seeded: FakeNavClient, auth_headers
 ) -> None:
-    response = client.post(f"{APPROVALS_URL}/19PO-000350/reject", headers=auth_headers)
+    response = client.post(f"{APPROVALS_URL}/PO-1002/reject", headers=auth_headers)
 
     assert response.status_code == 200
     assert response.json()["data"]["result"]["message"] == "Purchase Order rejected"
-    assert seeded.rejected == ["19PO-000350"]
+    assert seeded.rejected == ["PO-1002"]
     assert seeded.approved == []
 
 
 def test_approving_an_order_that_is_not_pending_never_reaches_nav(
     client: TestClient, seeded: FakeNavClient, auth_headers
 ) -> None:
-    response = client.post(f"{APPROVALS_URL}/19PO-999999/approve", headers=auth_headers)
+    response = client.post(f"{APPROVALS_URL}/PO-9999/approve", headers=auth_headers)
 
     assert_error(response, 404, "ORDER_NOT_FOUND")
     assert "approve_order" not in operations(seeded)
@@ -164,14 +164,14 @@ def test_approving_an_order_that_is_not_pending_never_reaches_nav(
 def test_approve_uses_the_canonical_order_number(
     client: TestClient, seeded: FakeNavClient, auth_headers
 ) -> None:
-    response = client.post(f"{APPROVALS_URL}/19po-000351/approve", headers=auth_headers)
+    response = client.post(f"{APPROVALS_URL}/po-1001/approve", headers=auth_headers)
 
     assert response.status_code == 200
-    assert seeded.approved == ["19PO-000351"]
+    assert seeded.approved == ["PO-1001"]
 
 
 def test_approve_requires_authentication(client: TestClient, seeded: FakeNavClient) -> None:
-    response = client.post(f"{APPROVALS_URL}/19PO-000351/approve")
+    response = client.post(f"{APPROVALS_URL}/PO-1001/approve")
 
     assert_error(response, 401, "AUTHENTICATION_REQUIRED")
     assert seeded.approved == []
@@ -184,7 +184,7 @@ def test_nav_not_authorized_error_is_forbidden(
         "error": "You are not authorized to reject this order"
     }
 
-    response = client.post(f"{APPROVALS_URL}/19PO-000351/approve", headers=auth_headers)
+    response = client.post(f"{APPROVALS_URL}/PO-1001/approve", headers=auth_headers)
 
     body = assert_error(response, 403, "UNAUTHORIZED")
     assert "not authorized" in body["message"].casefold()
@@ -195,7 +195,7 @@ def test_nav_business_error_is_conflict(
 ) -> None:
     seeded.reject_payload = {"success": False, "message": "Order already closed"}
 
-    response = client.post(f"{APPROVALS_URL}/19PO-000351/reject", headers=auth_headers)
+    response = client.post(f"{APPROVALS_URL}/PO-1001/reject", headers=auth_headers)
 
     body = assert_error(response, 409, "BUSINESS_ERROR")
     assert body["message"] == "Order already closed"
@@ -206,7 +206,7 @@ def test_nav_error_string_is_exposed_as_business_error(
 ) -> None:
     seeded.reject_payload = {"error": "Document is not open"}
 
-    response = client.post(f"{APPROVALS_URL}/19PO-000351/reject", headers=auth_headers)
+    response = client.post(f"{APPROVALS_URL}/PO-1001/reject", headers=auth_headers)
 
     body = assert_error(response, 409, "BUSINESS_ERROR")
     assert body["message"] == "Document is not open"
@@ -217,7 +217,7 @@ def test_nav_missing_result_is_bad_gateway(
 ) -> None:
     seeded.approve_payload = {}
 
-    response = client.post(f"{APPROVALS_URL}/19PO-000351/approve", headers=auth_headers)
+    response = client.post(f"{APPROVALS_URL}/PO-1001/approve", headers=auth_headers)
 
     assert_error(response, 502, "INVALID_UPSTREAM_RESPONSE")
 
@@ -236,7 +236,7 @@ def test_pending_list_fails_closed_when_one_header_fails(
 def test_pending_list_fails_closed_when_one_line_fails(
     client: TestClient, seeded: FakeNavClient, auth_headers
 ) -> None:
-    seeded.line_errors[("19PO-000350", 2)] = NavSoapError()
+    seeded.line_errors[("PO-1002", 2)] = NavSoapError()
 
     response = client.get(APPROVALS_URL, headers=auth_headers)
 
@@ -246,7 +246,7 @@ def test_pending_list_fails_closed_when_one_line_fails(
 def test_nav_line_business_error_is_not_silently_ignored(
     client: TestClient, seeded: FakeNavClient, auth_headers
 ) -> None:
-    seeded.lines["19PO-000351"][0] = {"error": "Item line not found"}
+    seeded.lines["PO-1001"][0] = {"error": "Item line not found"}
 
     response = client.get(APPROVALS_URL, headers=auth_headers)
 

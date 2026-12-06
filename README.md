@@ -130,7 +130,7 @@ version control.
 | `LOG_LEVEL` | no | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 | `LOG_FORMAT` | no | `console` | `console` or `json` for log aggregation |
 | `NAV_BASE_URL` | **yes** | — | NAV web server root, for example `http://navhost:7047` |
-| `NAV_INSTANCE` | **yes** | — | NAV instance name, for example `ASKU` |
+| `NAV_INSTANCE` | **yes** | — | NAV instance name, for example `MYINSTANCE` |
 | `NAV_COMPANY` | **yes** | — | NAV company display name; spaces are URL-encoded automatically |
 | `NAV_SERVICE_NAME` | no | `PurchaseApprovalAPI` | Codeunit web-service name |
 | `NAV_SOAP_NAMESPACE` | no | `urn:microsoft-dynamics-schemas/codeunit/PurchaseApprovalAPI` | WSDL namespace and SOAPAction prefix |
@@ -201,7 +201,7 @@ Login:
 ```bash
 curl -s http://localhost:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d "{\"domain\":\"ABG\",\"username\":\"jdoe\",\"password\":\"$NAV_PASSWORD\"}"
+  -d "{\"domain\":\"EXAMPLE\",\"username\":\"jdoe\",\"password\":\"$NAV_PASSWORD\"}"
 ```
 
 ```json
@@ -212,7 +212,7 @@ curl -s http://localhost:8000/api/v1/auth/login \
     "access_token": "opaque-256-bit-token",
     "token_type": "bearer",
     "expires_in": 900,
-    "identity": "ABG\\jdoe"
+    "identity": "EXAMPLE\\jdoe"
   }
 }
 ```
@@ -232,15 +232,15 @@ curl -s http://localhost:8000/api/v1/approvals \
     "total": 1,
     "orders": [
       {
-        "order_no": "19PO-000351",
-        "vendor": "Bantayehu Alamirew",
+        "order_no": "PO-1001",
+        "vendor": "Acme Supplies",
         "posting_date": "2026-12-04",
         "total_amount": 68.82,
         "line_count": 1,
         "items": [
           {
-            "item_no": "200008",
-            "description": "Preform 12.8gm Blue",
+            "item_no": "10000",
+            "description": "A4 Paper",
             "quantity": 22.0,
             "amount_including_vat": 68.82
           }
@@ -254,7 +254,7 @@ curl -s http://localhost:8000/api/v1/approvals \
 Approve or reject:
 
 ```bash
-curl -s -X POST http://localhost:8000/api/v1/approvals/19PO-000351/approve \
+curl -s -X POST http://localhost:8000/api/v1/approvals/PO-1001/approve \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -263,7 +263,7 @@ curl -s -X POST http://localhost:8000/api/v1/approvals/19PO-000351/approve \
   "success": true,
   "message": "Purchase Order approved",
   "data": {
-    "order_no": "19PO-000351",
+    "order_no": "PO-1001",
     "result": {
       "success": true,
       "message": "Purchase Order approved"
@@ -393,7 +393,7 @@ approves or rejects.
 
 ```bash
 source .venv/bin/activate
-python -m scripts.nav_live_check --domain ABG --username jdoe
+python -m scripts.nav_live_check --domain EXAMPLE --username jdoe
 ```
 
 The password is requested with `getpass` and is not written to disk, logs or

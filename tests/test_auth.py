@@ -11,8 +11,8 @@ VALID_PASSWORD = "correct-horse-battery-staple"
 
 def login(client: TestClient, **overrides):
     payload = {
-        "domain": "ABG",
-        "username": "seare.misgana",
+        "domain": "EXAMPLE",
+        "username": "jdoe",
         "password": VALID_PASSWORD,
     }
     payload.update(overrides)
@@ -30,10 +30,10 @@ def test_login_returns_bearer_token_and_identity(
     data = body["data"]
     assert data["token_type"] == "bearer"
     assert data["expires_in"] == 900
-    assert data["identity"] == "ABG\\seare.misgana"
+    assert data["identity"] == "EXAMPLE\\jdoe"
     assert len(data["access_token"]) >= 43
     assert VALID_PASSWORD not in response.text
-    assert fake_nav.identities == ["ABG\\seare.misgana"]
+    assert fake_nav.identities == ["EXAMPLE\\jdoe"]
     assert fake_nav.passwords == [VALID_PASSWORD]
 
 
@@ -48,27 +48,27 @@ def test_token_is_stored_only_as_a_hash(client: TestClient) -> None:
 
 
 def test_login_accepts_domain_qualified_username(client: TestClient) -> None:
-    response = login(client, domain=None, username="ABG\\seare.misgana")
+    response = login(client, domain=None, username="EXAMPLE\\jdoe")
 
     assert response.status_code == 200
-    assert response.json()["data"]["identity"] == "ABG\\seare.misgana"
+    assert response.json()["data"]["identity"] == "EXAMPLE\\jdoe"
 
 
 def test_login_accepts_upn_username(client: TestClient) -> None:
-    response = login(client, domain=None, username="seare.misgana@abg.local")
+    response = login(client, domain=None, username="user@example.com")
 
     assert response.status_code == 200
-    assert response.json()["data"]["identity"] == "seare.misgana@abg.local"
+    assert response.json()["data"]["identity"] == "user@example.com"
 
 
 def test_login_applies_the_default_domain_to_a_bare_username(
     client: TestClient, fake_nav: FakeNavClient
 ) -> None:
-    response = login(client, domain=None, username="seare.misgana")
+    response = login(client, domain=None, username="jdoe")
 
     assert response.status_code == 200
-    assert response.json()["data"]["identity"] == "ABG\\seare.misgana"
-    assert fake_nav.identities == ["ABG\\seare.misgana"]
+    assert response.json()["data"]["identity"] == "EXAMPLE\\jdoe"
+    assert fake_nav.identities == ["EXAMPLE\\jdoe"]
 
 
 def test_invalid_credentials_are_rejected(client: TestClient, fake_nav: FakeNavClient) -> None:
@@ -103,7 +103,7 @@ def test_nav_failure_during_login_returns_bad_gateway(
 
 
 def test_login_validation_errors_use_error_envelope(client: TestClient) -> None:
-    response = client.post(LOGIN_URL, json={"username": "seare.misgana"})
+    response = client.post(LOGIN_URL, json={"username": "jdoe"})
 
     body = assert_error(response, 422, "VALIDATION_ERROR")
     fields = {item["field"] for item in body["details"]}

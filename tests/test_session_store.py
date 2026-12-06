@@ -32,8 +32,8 @@ def manager(settings: Settings, clock: Clock) -> SessionManager:
 
 def credentials(password: str = "s3cret-pass") -> NavCredentials:
     return NavCredentials(
-        username="seare.misgana",
-        domain="ABG",
+        username="jdoe",
+        domain="EXAMPLE",
         password=SecretStr(password),
     )
 
@@ -61,9 +61,9 @@ def test_resolve_returns_original_credentials(manager: SessionManager) -> None:
 
     resolved = manager.resolve(token)
 
-    assert resolved.username == "seare.misgana"
-    assert resolved.domain == "ABG"
-    assert resolved.nav_identity == "ABG\\seare.misgana"
+    assert resolved.username == "jdoe"
+    assert resolved.domain == "EXAMPLE"
+    assert resolved.nav_identity == "EXAMPLE\\jdoe"
     assert resolved.password.get_secret_value() == "s3cret-pass"
 
 
@@ -77,7 +77,7 @@ def test_session_expires_after_idle_timeout(
 ) -> None:
     token, _ = manager.create(credentials())
     clock.advance(899)
-    assert manager.resolve(token).username == "seare.misgana"
+    assert manager.resolve(token).username == "jdoe"
 
     clock.advance(901)
 
@@ -102,7 +102,7 @@ def test_session_expires_at_absolute_lifetime(
 
     for _ in range(32):
         clock.advance(899)
-        assert manager.resolve(token).username == "seare.misgana"
+        assert manager.resolve(token).username == "jdoe"
 
     clock.advance(600)
     with pytest.raises(SessionExpiredError):

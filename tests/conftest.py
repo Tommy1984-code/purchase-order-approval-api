@@ -17,7 +17,7 @@ def settings() -> Settings:
         nav_base_url="http://nav.test:7047",
         nav_instance="TEST",
         nav_company="Test Company",
-        auth_default_domain="ABG",
+        auth_default_domain="EXAMPLE",
         session_encryption_key=Fernet.generate_key().decode(),
         log_level="WARNING",
         login_rate_limit_attempts=5,
@@ -42,8 +42,8 @@ def auth_headers(client: TestClient) -> dict[str, str]:
     response = client.post(
         "/api/v1/auth/login",
         json={
-            "domain": "ABG",
-            "username": "seare.misgana",
+            "domain": "EXAMPLE",
+            "username": "jdoe",
             "password": "correct-horse-battery-staple",
         },
     )
@@ -56,15 +56,15 @@ def auth_headers(client: TestClient) -> dict[str, str]:
 def sample_orders() -> dict[int, dict[str, Any]]:
     return {
         1: {
-            "order_no": "19PO-000351",
-            "vendor": "Bantayehu Alamirew",
+            "order_no": "PO-1001",
+            "vendor": "Acme Supplies",
             "posting_date": "2026-12-04",
             "total_amount": 68.82,
             "line_count": 1,
         },
         2: {
-            "order_no": "19PO-000350",
-            "vendor": "Bantayehu Alamirew",
+            "order_no": "PO-1002",
+            "vendor": "Acme Supplies",
             "posting_date": "2026-12-03",
             "total_amount": 75.39,
             "line_count": 2,
@@ -75,24 +75,24 @@ def sample_orders() -> dict[int, dict[str, Any]]:
 @pytest.fixture
 def sample_lines() -> dict[str, list[dict[str, Any]]]:
     return {
-        "19PO-000351": [
+        "PO-1001": [
             {
-                "item_no": "200008",
-                "description": "Preform 12.8gm Blue",
+                "item_no": "10000",
+                "description": "A4 Paper",
                 "quantity": 22,
                 "amount_including_vat": 68.82,
             }
         ],
-        "19PO-000350": [
+        "PO-1002": [
             {
-                "item_no": "200008",
-                "description": "Preform 12.8gm Blue",
+                "item_no": "10000",
+                "description": "A4 Paper",
                 "quantity": 10,
                 "amount_including_vat": 35.10,
             },
             {
-                "item_no": "200009",
-                "description": "Cap 28mm White",
+                "item_no": "20000",
+                "description": "Printer Ink",
                 "quantity": 12,
                 "amount_including_vat": 40.29,
             },

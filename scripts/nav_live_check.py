@@ -6,7 +6,7 @@ read operations.
 
 Run from the project root:
 
-    python -m scripts.nav_live_check --domain ABG --username seare.misgana
+    python -m scripts.nav_live_check --domain EXAMPLE --username jdoe
 
 The password is always requested interactively with getpass and is never
 written to disk, logs or shell history.
@@ -31,7 +31,7 @@ def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Read-only live check of the NAV PurchaseApprovalAPI integration."
     )
-    parser.add_argument("--domain", help="Windows domain, for example ABG")
+    parser.add_argument("--domain", help="Windows domain, for example EXAMPLE")
     parser.add_argument("--username", help="NAV/Windows username")
     parser.add_argument(
         "--limit",

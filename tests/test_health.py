@@ -34,8 +34,8 @@ def test_connection_health_returns_caller_identity(
 ) -> None:
     fake_nav.headers = {
         1: {
-            "order_no": "19PO-000351",
-            "vendor": "Bantayehu Alamirew",
+            "order_no": "PO-1001",
+            "vendor": "Acme Supplies",
             "posting_date": "2026-12-04",
             "total_amount": 68.82,
             "line_count": 1,
@@ -48,7 +48,7 @@ def test_connection_health_returns_caller_identity(
     body = response.json()["data"]
     assert body["connected"] is True
     assert body["pending_count"] == 1
-    assert body["identity"] == "ABG\\seare.misgana"
+    assert body["identity"] == "EXAMPLE\\jdoe"
 
 
 def test_unknown_route_returns_json_error(client: TestClient) -> None:

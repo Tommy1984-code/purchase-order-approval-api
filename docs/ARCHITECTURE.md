@@ -232,7 +232,7 @@ The NAV URL is built as:
 {NAV_BASE_URL}/{NAV_INSTANCE}/WS/{NAV_COMPANY}/Codeunit/{NAV_SERVICE_NAME}
 ```
 
-Path segments are URL-encoded, so companies such as `ASKU PLC` work correctly.
+Path segments are URL-encoded, so companies such as `Example Company` work correctly.
 `NAV_SOAP_URL` overrides the whole URL when the deployment needs it.
 
 ## Observability

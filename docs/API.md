@@ -32,7 +32,7 @@ Request:
 
 ```json
 {
-  "domain": "ABG",
+  "domain": "EXAMPLE",
   "username": "jdoe",
   "password": "user-supplied-password"
 }
@@ -51,7 +51,7 @@ Response `200`:
     "access_token": "opaque-token",
     "token_type": "bearer",
     "expires_in": 900,
-    "identity": "ABG\\jdoe"
+    "identity": "EXAMPLE\\jdoe"
   }
 }
 ```
@@ -112,7 +112,7 @@ current user.
   "data": {
     "connected": true,
     "pending_count": 2,
-    "identity": "ABG\\jdoe"
+    "identity": "EXAMPLE\\jdoe"
   }
 }
 ```
@@ -144,36 +144,36 @@ lines.
     "total": 2,
     "orders": [
       {
-        "order_no": "19PO-000351",
-        "vendor": "Bantayehu Alamirew",
+        "order_no": "PO-1001",
+        "vendor": "Acme Supplies",
         "posting_date": "2026-12-04",
         "total_amount": 68.82,
         "line_count": 1,
         "items": [
           {
-            "item_no": "200008",
-            "description": "Preform 12.8gm Blue",
+            "item_no": "10000",
+            "description": "A4 Paper",
             "quantity": 22.0,
             "amount_including_vat": 68.82
           }
         ]
       },
       {
-        "order_no": "19PO-000350",
-        "vendor": "Bantayehu Alamirew",
+        "order_no": "PO-1002",
+        "vendor": "Acme Supplies",
         "posting_date": "2026-12-03",
         "total_amount": 75.39,
         "line_count": 2,
         "items": [
           {
-            "item_no": "200008",
-            "description": "Preform 12.8gm Blue",
+            "item_no": "10000",
+            "description": "A4 Paper",
             "quantity": 10.0,
             "amount_including_vat": 35.1
           },
           {
-            "item_no": "200009",
-            "description": "Cap 28mm White",
+            "item_no": "20000",
+            "description": "Printer Ink",
             "quantity": 12.0,
             "amount_including_vat": 40.29
           }
@@ -221,7 +221,7 @@ Response `200`:
   "success": true,
   "message": "Purchase Order approved",
   "data": {
-    "order_no": "19PO-000351",
+    "order_no": "PO-1001",
     "result": {
       "success": true,
       "message": "Purchase Order approved"

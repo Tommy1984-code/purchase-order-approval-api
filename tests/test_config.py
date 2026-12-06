@@ -100,6 +100,6 @@ def test_api_prefix_is_normalized() -> None:
 
 
 def test_special_characters_in_company_are_encoded() -> None:
-    settings = make_settings(nav_company="ASKU PLC/Test")
+    settings = make_settings(nav_company="Example Company/Test")
 
-    assert quote("ASKU PLC/Test", safe="") in settings.nav_service_url
+    assert quote("Example Company/Test", safe="") in settings.nav_service_url

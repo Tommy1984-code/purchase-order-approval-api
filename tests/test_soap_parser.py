@@ -11,14 +11,14 @@ def test_envelope_uses_namespace_and_exact_parameter_names() -> None:
     payload = build_soap_envelope(
         NAMESPACE,
         "GetOrderLineAPI",
-        [("orderNo", "19PO-000351"), ("lineIndex", 2)],
+        [("orderNo", "PO-1001"), ("lineIndex", 2)],
     )
 
     text = payload.decode()
     assert text.startswith("<?xml version='1.0' encoding='utf-8'?>")
     assert f'xmlns="{NAMESPACE}"' in text
     assert 'xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"' in text
-    assert "<orderNo>19PO-000351</orderNo>" in text
+    assert "<orderNo>PO-1001</orderNo>" in text
     assert "<lineIndex>2</lineIndex>" in text
     assert "<order_no>" not in text
 
