@@ -16,6 +16,7 @@ from app.schemas.purchase_order import (
     ActionPayload,
     ActionResult,
     ApprovalData,
+    ApprovalHistory,
     OrderHeader,
     OrderLine,
     PurchaseOrder,
@@ -45,6 +46,25 @@ class ApprovalService:
     async def get_order(self, credentials: NavCredentials, order_no: str) -> PurchaseOrder:
         header = await self._find_pending_header(credentials, order_no)
         return await self._load_order(credentials, header)
+
+    async def get_history(
+        self, credentials: NavCredentials, order_no: str
+    ) -> ApprovalHistory:
+        header = await self._find_pending_header(credentials, order_no)
+        try:
+            payload = await self._nav.get_approval_history(
+                credentials, header.order_no
+            )
+        except AppError as exc:
+            raise self._with_order_context(exc, header.order_no) from exc
+
+        try:
+            return ApprovalHistory.model_validate(payload)
+        except ValidationError as exc:
+            raise NavResponseError(
+                "Received an invalid approval history",
+                details={"order_no": header.order_no},
+            ) from exc
 
     async def approve(self, credentials: NavCredentials, order_no: str) -> ApprovalData:
         header = await self._find_pending_header(credentials, order_no)

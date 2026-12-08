@@ -13,6 +13,7 @@ class FakeNavClient:
     def __init__(self) -> None:
         self.headers: dict[int, dict[str, Any]] = {}
         self.lines: dict[str, list[dict[str, Any]]] = {}
+        self.history: dict[str, dict[str, Any]] = {}
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
         self.identities: list[str] = []
         self.passwords: list[str] = []
@@ -21,6 +22,7 @@ class FakeNavClient:
         self.pending_errors: dict[int, Exception] = {}
         self.line_count_errors: dict[str, Exception] = {}
         self.line_errors: dict[tuple[str, int], Exception] = {}
+        self.history_errors: dict[str, Exception] = {}
         self.approve_error: Exception | None = None
         self.reject_error: Exception | None = None
 
@@ -70,6 +72,15 @@ class FakeNavClient:
         if error is not None:
             raise error
         return self.lines[order_no][line_index - 1]
+
+    async def get_approval_history(
+        self, credentials: NavCredentials, order_no: str
+    ) -> dict[str, Any]:
+        self._record("get_approval_history", credentials, order_no)
+        error = self.history_errors.get(order_no)
+        if error is not None:
+            raise error
+        return self.history[order_no]
 
     async def approve_order(self, credentials: NavCredentials, order_no: str) -> dict[str, Any]:
         self._record("approve_order", credentials, order_no)

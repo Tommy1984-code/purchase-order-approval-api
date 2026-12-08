@@ -16,7 +16,16 @@ class OrderLine(BaseModel):
     item_no: str
     description: str
     quantity: Decimal
+    unit_of_measure: str = ""
+    location_code: str = ""
     amount_including_vat: Decimal
+
+    @field_validator("unit_of_measure", "location_code", mode="before")
+    @classmethod
+    def parse_optional_text(cls, value: object) -> str:
+        if value is None:
+            return ""
+        return str(value).strip()
 
     @field_validator("quantity", "amount_including_vat", mode="before")
     @classmethod
@@ -87,3 +96,33 @@ class ActionResult(BaseModel):
 class ApprovalData(BaseModel):
     order_no: str
     result: ActionResult
+
+
+class ApprovalHistoryEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    sequence_no: int
+    approver_id: str
+    status: str
+
+    @field_validator("approver_id", "status", mode="before")
+    @classmethod
+    def parse_text(cls, value: object) -> str:
+        if value is None:
+            return ""
+        return str(value).strip()
+
+
+class ApprovalHistory(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    order_no: str
+    sender_id: str = ""
+    approval_history: list[ApprovalHistoryEntry] = Field(default_factory=list)
+
+    @field_validator("sender_id", mode="before")
+    @classmethod
+    def parse_sender(cls, value: object) -> str:
+        if value is None:
+            return ""
+        return str(value).strip()

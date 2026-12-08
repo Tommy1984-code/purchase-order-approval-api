@@ -18,9 +18,11 @@ def seeded(
     fake_nav: FakeNavClient,
     sample_orders: dict[int, dict[str, Any]],
     sample_lines: dict[str, list[dict[str, Any]]],
+    sample_history: dict[str, dict[str, Any]],
 ) -> FakeNavClient:
     fake_nav.headers = dict(sample_orders)
     fake_nav.lines = {key: list(value) for key, value in sample_lines.items()}
+    fake_nav.history = dict(sample_history)
     return fake_nav
 
 
@@ -54,12 +56,16 @@ def test_list_returns_all_pending_orders_with_lines(
             "item_no": "10000",
             "description": "A4 Paper",
             "quantity": 22.0,
+            "unit_of_measure": "PCS",
+            "location_code": "10-A-RM-W",
             "amount_including_vat": 68.82,
         }
     ]
 
     assert second["line_count"] == len(second["items"]) == 2
     assert second["items"][1]["item_no"] == "20000"
+    assert second["items"][1]["unit_of_measure"] == "BOX"
+    assert second["items"][1]["location_code"] == "20-B-SH-1"
     assert second["items"][1]["amount_including_vat"] == 40.29
 
 
@@ -284,3 +290,73 @@ def test_nav_error_response_uses_only_safe_public_message(
     body = assert_error(response, 502, "UPSTREAM_ERROR")
     assert body["message"] == "The upstream service returned an error"
     assert body["details"] is None
+
+
+def test_history_returns_the_workflow(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    response = client.get(f"{APPROVALS_URL}/PO-1001/history", headers=auth_headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["message"] == "Approval history retrieved"
+    assert body["data"] == {
+        "order_no": "PO-1001",
+        "sender_id": r"EXAMPLE\jdoe",
+        "approval_history": [
+            {"sequence_no": 1, "approver_id": "supervisor", "status": "Approved"},
+            {
+                "sequence_no": 2,
+                "approver_id": "procurement manager",
+                "status": "Open",
+            },
+        ],
+    }
+    assert operations(seeded)[-1] == "get_approval_history"
+
+
+def test_history_grows_with_the_workflow(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    seeded.history["PO-1001"]["approval_history"].append(
+        {"sequence_no": 3, "approver_id": "finance", "status": "Open"}
+    )
+
+    response = client.get(f"{APPROVALS_URL}/PO-1001/history", headers=auth_headers)
+
+    steps = response.json()["data"]["approval_history"]
+    assert [step["sequence_no"] for step in steps] == [1, 2, 3]
+    assert steps[2]["approver_id"] == "finance"
+
+
+def test_history_rejects_orders_outside_the_pending_list(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    response = client.get(f"{APPROVALS_URL}/PO-9999/history", headers=auth_headers)
+
+    assert_error(response, 404, "ORDER_NOT_FOUND")
+
+
+def test_history_invalid_payload_is_reported_as_bad_gateway(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    seeded.history["PO-1001"] = {
+        "order_no": "PO-1001",
+        "approval_history": "not-a-list",
+    }
+
+    response = client.get(f"{APPROVALS_URL}/PO-1001/history", headers=auth_headers)
+
+    body = assert_error(response, 502, "INVALID_UPSTREAM_RESPONSE")
+    assert body["details"] == {"order_no": "PO-1001"}
+
+
+def test_history_nav_failure_is_reported_as_bad_gateway(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    seeded.history_errors["PO-1001"] = NavSoapError()
+
+    response = client.get(f"{APPROVALS_URL}/PO-1001/history", headers=auth_headers)
+
+    body = assert_error(response, 502, "UPSTREAM_ERROR")
+    assert "PO-1001" in body["message"]

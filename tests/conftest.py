@@ -73,6 +73,28 @@ def sample_orders() -> dict[int, dict[str, Any]]:
 
 
 @pytest.fixture
+def sample_history() -> dict[str, dict[str, Any]]:
+    return {
+        "PO-1001": {
+            "order_no": "PO-1001",
+            "sender_id": r"EXAMPLE\jdoe",
+            "approval_history": [
+                {
+                    "sequence_no": 1,
+                    "approver_id": "supervisor",
+                    "status": "Approved",
+                },
+                {
+                    "sequence_no": 2,
+                    "approver_id": "procurement manager",
+                    "status": "Open",
+                },
+            ],
+        }
+    }
+
+
+@pytest.fixture
 def sample_lines() -> dict[str, list[dict[str, Any]]]:
     return {
         "PO-1001": [
@@ -80,6 +102,8 @@ def sample_lines() -> dict[str, list[dict[str, Any]]]:
                 "item_no": "10000",
                 "description": "A4 Paper",
                 "quantity": 22,
+                "unit_of_measure": "PCS",
+                "location_code": "10-A-RM-W",
                 "amount_including_vat": 68.82,
             }
         ],
@@ -88,12 +112,16 @@ def sample_lines() -> dict[str, list[dict[str, Any]]]:
                 "item_no": "10000",
                 "description": "A4 Paper",
                 "quantity": 10,
+                "unit_of_measure": "PCS",
+                "location_code": "10-A-RM-W",
                 "amount_including_vat": 35.10,
             },
             {
                 "item_no": "20000",
                 "description": "Printer Ink",
                 "quantity": 12,
+                "unit_of_measure": "BOX",
+                "location_code": "20-B-SH-1",
                 "amount_including_vat": 40.29,
             },
         ],

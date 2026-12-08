@@ -124,6 +124,12 @@ async def test_count_builds_ntlm_request_without_leaking_password(
             ["<orderNo>PO-1001</orderNo>", "<lineIndex>2</lineIndex>"],
         ),
         (
+            "get_approval_history",
+            ("PO-1001",),
+            "GetApprovalHistoryAPI",
+            ["<orderNo>PO-1001</orderNo>"],
+        ),
+        (
             "approve_order",
             ("PO-1001",),
             "ApproveOrder",

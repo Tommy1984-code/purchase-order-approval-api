@@ -6,6 +6,7 @@ from app.api.deps import ApprovalServiceDep, CurrentSessionDep
 from app.schemas.common import ApiResponse, ErrorResponse
 from app.schemas.purchase_order import (
     ApprovalData,
+    ApprovalHistory,
     OrderCountData,
     OrderListData,
     PurchaseOrder,
@@ -88,6 +89,27 @@ async def get_order(
     return ApiResponse(
         message="Purchase Order retrieved successfully",
         data=order,
+    )
+
+
+@router.get(
+    "/{order_no}/history",
+    response_model=ApiResponse[ApprovalHistory],
+    summary="Get the approval workflow of a pending Purchase Order",
+    responses={
+        **_AUTH_RESPONSES,
+        404: {"model": ErrorResponse, "description": "Order not found or not pending"},
+    },
+)
+async def get_history(
+    order_no: OrderNo,
+    session: CurrentSessionDep,
+    approvals: ApprovalServiceDep,
+) -> ApiResponse[ApprovalHistory]:
+    history = await approvals.get_history(session.credentials, order_no)
+    return ApiResponse(
+        message="Approval history retrieved",
+        data=history,
     )
 
 

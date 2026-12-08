@@ -60,6 +60,10 @@ class NavClientProtocol(Protocol):
         self, credentials: NavCredentials, order_no: str, line_index: int
     ) -> dict[str, Any]: ...
 
+    async def get_approval_history(
+        self, credentials: NavCredentials, order_no: str
+    ) -> dict[str, Any]: ...
+
     async def approve_order(
         self, credentials: NavCredentials, order_no: str
     ) -> dict[str, Any]: ...
@@ -120,6 +124,17 @@ class NavSoapClient:
             credentials,
             "GetOrderLineAPI",
             [("orderNo", order_no), ("lineIndex", line_index)],
+            retryable=True,
+        )
+        return parse_json_object(result)
+
+    async def get_approval_history(
+        self, credentials: NavCredentials, order_no: str
+    ) -> dict[str, Any]:
+        result = await self._call(
+            credentials,
+            "GetApprovalHistoryAPI",
+            [("orderNo", order_no)],
             retryable=True,
         )
         return parse_json_object(result)
