@@ -58,6 +58,7 @@ def test_list_returns_all_pending_orders_with_lines(
             "quantity": 22.0,
             "unit_of_measure": "PCS",
             "location_code": "10-A-RM-W",
+            "current_inventory": 18.0,
             "amount_including_vat": 68.82,
         }
     ]
@@ -66,7 +67,24 @@ def test_list_returns_all_pending_orders_with_lines(
     assert second["items"][1]["item_no"] == "20000"
     assert second["items"][1]["unit_of_measure"] == "BOX"
     assert second["items"][1]["location_code"] == "20-B-SH-1"
+    assert second["items"][1]["current_inventory"] == 24.5
     assert second["items"][1]["amount_including_vat"] == 40.29
+
+
+def test_lines_without_inventory_default_to_zero(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    del seeded.lines["PO-1001"][0]["current_inventory"]
+    seeded.lines["PO-1002"][0]["current_inventory"] = None
+    seeded.lines["PO-1002"][1]["current_inventory"] = "not-a-number"
+
+    response = client.get(APPROVALS_URL, headers=auth_headers)
+
+    assert response.status_code == 200
+    orders = response.json()["data"]["orders"]
+    assert orders[0]["items"][0]["current_inventory"] == 0.0
+    assert orders[1]["items"][0]["current_inventory"] == 0.0
+    assert orders[1]["items"][1]["current_inventory"] == 0.0
 
 
 def test_list_returns_empty_payload_when_nothing_is_pending(

@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
@@ -18,6 +18,7 @@ class OrderLine(BaseModel):
     quantity: Decimal
     unit_of_measure: str = ""
     location_code: str = ""
+    current_inventory: Decimal = Decimal("0")
     amount_including_vat: Decimal
 
     @field_validator("unit_of_measure", "location_code", mode="before")
@@ -32,7 +33,18 @@ class OrderLine(BaseModel):
     def parse_decimal(cls, value: object) -> Decimal:
         return _as_decimal(value)
 
-    @field_serializer("quantity", "amount_including_vat")
+    @field_validator("current_inventory", mode="before")
+    @classmethod
+    def parse_inventory(cls, value: object) -> Decimal:
+        """Inventory is display-only, so bad input must not fail the order."""
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return Decimal("0")
+        try:
+            return _as_decimal(value)
+        except (InvalidOperation, ValueError):
+            return Decimal("0")
+
+    @field_serializer("quantity", "current_inventory", "amount_including_vat")
     def serialize_decimal(self, value: Decimal) -> float:
         return float(value)
 

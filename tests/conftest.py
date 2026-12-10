@@ -104,6 +104,7 @@ def sample_lines() -> dict[str, list[dict[str, Any]]]:
                 "quantity": 22,
                 "unit_of_measure": "PCS",
                 "location_code": "10-A-RM-W",
+                "current_inventory": 18,
                 "amount_including_vat": 68.82,
             }
         ],
@@ -114,6 +115,7 @@ def sample_lines() -> dict[str, list[dict[str, Any]]]:
                 "quantity": 10,
                 "unit_of_measure": "PCS",
                 "location_code": "10-A-RM-W",
+                "current_inventory": 0,
                 "amount_including_vat": 35.10,
             },
             {
@@ -122,6 +124,7 @@ def sample_lines() -> dict[str, list[dict[str, Any]]]:
                 "quantity": 12,
                 "unit_of_measure": "BOX",
                 "location_code": "20-B-SH-1",
+                "current_inventory": 24.5,
                 "amount_including_vat": 40.29,
             },
         ],
