@@ -6,13 +6,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.router import api_router
+from app.core.companies import CompanyRegistry
 from app.core.config import Settings, get_settings
 from app.core.exception_handlers import register_exception_handlers
 from app.core.logging import setup_logging
 from app.middleware.request_context import RequestContextMiddleware
 from app.services.approval_service import ApprovalService
 from app.services.auth_service import AuthService
-from app.services.nav_soap_client import NavClientProtocol, NavSoapClient
+from app.services.nav_soap_client import NavClientProtocol, NavRouter, NavSoapClient
 from app.services.session_store import SessionManager
 
 logger = logging.getLogger("app")
@@ -21,6 +22,10 @@ OPENAPI_TAGS = [
     {
         "name": "Health",
         "description": "Service and connectivity checks.",
+    },
+    {
+        "name": "Companies",
+        "description": "Companies available to the client application.",
     },
     {
         "name": "Authentication",
@@ -70,12 +75,28 @@ def create_app(
     )
 
     app.state.settings = settings
-    app.state.nav_client = nav_client or NavSoapClient(settings)
+    app.state.companies = CompanyRegistry.from_settings(settings)
+    if nav_client is not None:
+        app.state.nav_client = nav_client
+    else:
+        clients = {
+            company.id: NavSoapClient(
+                settings,
+                soap_url=company.soap_url,
+                soap_namespace=company.soap_namespace,
+            )
+            for company in app.state.companies.companies
+        }
+        app.state.nav_client = NavRouter(
+            clients,
+            default_id=app.state.companies.default.id,
+        )
     app.state.session_manager = SessionManager(settings)
     app.state.auth_service = AuthService(
         app.state.nav_client,
         app.state.session_manager,
         settings,
+        app.state.companies,
     )
     app.state.approval_service = ApprovalService(
         app.state.nav_client,
@@ -88,7 +109,12 @@ def create_app(
             allow_origins=settings.cors_origins,
             allow_credentials=False,
             allow_methods=["GET", "POST", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "X-Company",
+                "X-Request-ID",
+            ],
         )
 
     if settings.trusted_hosts != ["*"]:

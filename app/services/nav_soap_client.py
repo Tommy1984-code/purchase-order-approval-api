@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -30,6 +30,7 @@ class NavCredentials:
     username: str
     password: SecretStr
     domain: str | None = None
+    company: str = "asku"
 
     @property
     def nav_identity(self) -> str:
@@ -78,9 +79,14 @@ class NavSoapClient:
         self,
         settings: Settings,
         session_factory: Callable[[], requests.Session] | None = None,
+        *,
+        soap_url: str | None = None,
+        soap_namespace: str | None = None,
     ) -> None:
         self._settings = settings
         self._session_factory = session_factory or requests.Session
+        self._soap_url = soap_url or settings.nav_service_url
+        self._soap_namespace = soap_namespace or settings.nav_soap_namespace
         self._semaphore: asyncio.Semaphore | None = None
 
     @property
@@ -200,7 +206,7 @@ class NavSoapClient:
         operation: str,
         parameters: list[tuple[str, str | int]],
     ) -> str:
-        namespace = self._settings.nav_soap_namespace
+        namespace = self._soap_namespace
         envelope = build_soap_envelope(namespace, operation, parameters)
         headers = {
             "Content-Type": "text/xml; charset=utf-8",
@@ -213,7 +219,7 @@ class NavSoapClient:
 
         try:
             response = session.post(
-                self._settings.nav_service_url,
+                self._soap_url,
                 data=envelope,
                 headers=headers,
                 auth=HttpNtlmAuth(
@@ -282,3 +288,63 @@ class NavSoapClient:
             )
 
         return result
+
+
+class NavRouter:
+    """Dispatches NAV calls to the client of the company in the credentials."""
+
+    def __init__(
+        self,
+        clients: Mapping[str, NavClientProtocol],
+        default_id: str,
+    ) -> None:
+        if not clients:
+            raise ValueError("At least one NAV client must be configured")
+        self._clients = dict(clients)
+        self._default_id = default_id
+        if default_id not in self._clients:
+            raise ValueError(f"Default NAV client {default_id!r} is not configured")
+
+    def client_for(self, credentials: NavCredentials) -> NavClientProtocol:
+        return self._clients.get(credentials.company) or self._clients[self._default_id]
+
+    async def get_pending_approvals_count(self, credentials: NavCredentials) -> int:
+        return await self.client_for(credentials).get_pending_approvals_count(credentials)
+
+    async def get_pending_approval(
+        self, credentials: NavCredentials, order_index: int
+    ) -> dict[str, Any]:
+        return await self.client_for(credentials).get_pending_approval(
+            credentials, order_index
+        )
+
+    async def get_order_line_count(
+        self, credentials: NavCredentials, order_no: str
+    ) -> int:
+        return await self.client_for(credentials).get_order_line_count(
+            credentials, order_no
+        )
+
+    async def get_order_line(
+        self, credentials: NavCredentials, order_no: str, line_index: int
+    ) -> dict[str, Any]:
+        return await self.client_for(credentials).get_order_line(
+            credentials, order_no, line_index
+        )
+
+    async def get_approval_history(
+        self, credentials: NavCredentials, order_no: str
+    ) -> dict[str, Any]:
+        return await self.client_for(credentials).get_approval_history(
+            credentials, order_no
+        )
+
+    async def approve_order(
+        self, credentials: NavCredentials, order_no: str
+    ) -> dict[str, Any]:
+        return await self.client_for(credentials).approve_order(credentials, order_no)
+
+    async def reject_order(
+        self, credentials: NavCredentials, order_no: str
+    ) -> dict[str, Any]:
+        return await self.client_for(credentials).reject_order(credentials, order_no)

@@ -1,12 +1,18 @@
 from fastapi import APIRouter, Request
 
-from app.api.deps import AuthServiceDep, CurrentSessionDep
+from app.api.deps import (
+    AuthServiceDep,
+    CompaniesDep,
+    CompanyHeader,
+    CurrentSessionDep,
+)
 from app.schemas.auth import LoginData, LoginRequest
 from app.schemas.common import ApiResponse, ErrorResponse, LogoutData
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 _LOGIN_RESPONSES = {
+    400: {"model": ErrorResponse, "description": "Unknown company"},
     401: {"model": ErrorResponse, "description": "Invalid credentials"},
     422: {"model": ErrorResponse, "description": "Validation error"},
     429: {"model": ErrorResponse, "description": "Too many login attempts"},
@@ -26,9 +32,12 @@ async def login(
     payload: LoginRequest,
     request: Request,
     auth: AuthServiceDep,
+    companies: CompaniesDep,
+    company_header: CompanyHeader = None,
 ) -> ApiResponse[LoginData]:
+    company = companies.resolve(company_header)
     client_ip = request.client.host if request.client else "unknown"
-    data = await auth.login(payload, client_ip)
+    data = await auth.login(payload, client_ip, company)
     return ApiResponse(message="Login successful", data=data)
 
 

@@ -3,6 +3,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 
+from app.core.companies import Company, CompanyRegistry
 from app.core.config import Settings
 from app.core.exceptions import (
     InvalidCredentialsError,
@@ -67,22 +68,34 @@ class AuthService:
         nav_client: NavClientProtocol,
         sessions: SessionManager,
         settings: Settings,
+        companies: CompanyRegistry | None = None,
     ) -> None:
         self._nav = nav_client
         self._sessions = sessions
         self._settings = settings
+        self._companies = companies
         self._limiter = LoginRateLimiter(
             max_attempts=settings.login_rate_limit_attempts,
             window_seconds=settings.login_rate_limit_window_seconds,
         )
 
-    async def login(self, payload: LoginRequest, client_ip: str) -> LoginData:
+    async def login(
+        self,
+        payload: LoginRequest,
+        client_ip: str,
+        company: Company | None = None,
+    ) -> LoginData:
+        company = company or (self._companies.default if self._companies else None)
+        if company is None:
+            raise InvalidCredentialsError()
+
         credentials = NavCredentials(
             username=payload.username,
-            domain=payload.domain or self._settings.auth_default_domain,
+            domain=payload.domain or company.default_domain,
             password=payload.password,
+            company=company.id,
         )
-        key = f"{client_ip}|{credentials.nav_identity.casefold()}"
+        key = f"{client_ip}|{company.id}|{credentials.nav_identity.casefold()}"
         self._limiter.check(key)
 
         try:
@@ -102,6 +115,8 @@ class AuthService:
             access_token=token,
             expires_in=expires_in,
             identity=credentials.nav_identity,
+            company=company.title,
+            company_id=company.id,
         )
 
     def logout(self, token: str) -> None:

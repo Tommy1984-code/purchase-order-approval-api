@@ -16,6 +16,7 @@ from app.services.nav_soap_client import NavCredentials
 class SessionRecord:
     username: str
     domain: str | None
+    company: str
     encrypted_password: bytes
     created_at: float
     last_used_at: float
@@ -40,6 +41,7 @@ class SessionManager:
         record = SessionRecord(
             username=credentials.username,
             domain=credentials.domain,
+            company=credentials.company,
             encrypted_password=self._fernet.encrypt(
                 credentials.password.get_secret_value().encode("utf-8")
             ),
@@ -74,6 +76,7 @@ class SessionManager:
             username=record.username,
             domain=record.domain,
             password=SecretStr(password),
+            company=record.company,
         )
 
     def revoke(self, token: str) -> None:

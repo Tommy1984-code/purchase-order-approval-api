@@ -46,3 +46,5 @@ class LoginData(BaseModel):
     token_type: Literal["bearer"] = "bearer"
     expires_in: int
     identity: str
+    company: str = ""
+    company_id: str = ""

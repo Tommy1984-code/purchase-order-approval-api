@@ -3,8 +3,46 @@ from typing import Literal
 from urllib.parse import quote
 
 from cryptography.fernet import Fernet
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class CompanyConfig(BaseModel):
+    """A NAV company served by this API."""
+
+    model_config = {"extra": "forbid"}
+
+    id: str = Field(min_length=1, max_length=50, pattern=r"^[a-z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=100)
+    nav_url: str
+    namespace: str = "urn:microsoft-dynamics-schemas/codeunit/PurchaseApprovalAPI"
+    default_domain: str | None = None
+
+    @field_validator("id")
+    @classmethod
+    def normalize_id(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("title")
+    @classmethod
+    def normalize_title(cls, value: str) -> str:
+        title = " ".join(value.split())
+        if not title:
+            raise ValueError("company title must not be empty")
+        return title
+
+    @field_validator("nav_url")
+    @classmethod
+    def validate_nav_url(cls, value: str) -> str:
+        url = value.strip()
+        if not url.startswith(("http://", "https://")):
+            raise ValueError("company nav_url must start with http:// or https://")
+        return url
+
+    @field_validator("namespace")
+    @classmethod
+    def normalize_namespace(cls, value: str) -> str:
+        return value.strip()
 
 
 class Settings(BaseSettings):
@@ -48,6 +86,9 @@ class Settings(BaseSettings):
     nav_ca_bundle: str | None = None
     nav_max_response_bytes: int = 2_000_000
 
+    default_company_title: str = "ASKU"
+    extra_companies: list[CompanyConfig] = Field(default_factory=list)
+
     auth_default_domain: str | None = None
 
     session_encryption_key: SecretStr
@@ -78,6 +119,14 @@ class Settings(BaseSettings):
             return None
         text = str(value).strip()
         return text or None
+
+    @field_validator("default_company_title")
+    @classmethod
+    def normalize_company_title(cls, value: str) -> str:
+        title = " ".join(value.split())
+        if not title:
+            raise ValueError("DEFAULT_COMPANY_TITLE must not be empty")
+        return title
 
     @field_validator("log_level")
     @classmethod
@@ -118,6 +167,17 @@ class Settings(BaseSettings):
             raise ValueError("SESSION_ABSOLUTE_HOURS must be at least 1")
         if self.session_absolute_seconds < self.session_ttl_seconds:
             raise ValueError("SESSION_ABSOLUTE_HOURS must be longer than SESSION_TTL_MINUTES")
+
+        idle_ids = [company.id for company in self.extra_companies]
+        if len(idle_ids) != len(set(idle_ids)):
+            raise ValueError("EXTRA_COMPANIES contains duplicate company ids")
+        if "asku" in idle_ids:
+            raise ValueError("EXTRA_COMPANIES must not redefine the default company")
+
+        titles = {self.default_company_title.casefold()}
+        titles.update(company.title.casefold() for company in self.extra_companies)
+        if len(titles) != len(self.extra_companies) + 1:
+            raise ValueError("EXTRA_COMPANIES contains duplicate company titles")
         return self
 
     @property

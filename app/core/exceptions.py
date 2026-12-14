@@ -91,6 +91,20 @@ class NavAuthorizationError(AppError):
     default_message = "Your account is not allowed to perform this operation"
 
 
+class UnknownCompanyError(AppError):
+    status_code = 400
+    error_code = "UNKNOWN_COMPANY"
+    default_message = "Unknown company. Check the X-Company header."
+
+
+class CompanyMismatchError(AppError):
+    status_code = 400
+    error_code = "COMPANY_MISMATCH"
+    default_message = (
+        "This session belongs to a different company. Please log in again."
+    )
+
+
 class RateLimitExceededError(AppError):
     status_code = 429
     error_code = "RATE_LIMITED"

@@ -32,6 +32,7 @@ class ConnectionHealthData(BaseModel):
     connected: bool
     pending_count: int
     identity: str
+    company: str = ""
 
 
 class LogoutData(BaseModel):

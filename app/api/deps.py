@@ -1,11 +1,12 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, Request, Security
+from fastapi import Depends, Header, Request, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core.companies import Company, CompanyRegistry
 from app.core.config import Settings
-from app.core.exceptions import AuthenticationRequiredError
+from app.core.exceptions import AuthenticationRequiredError, CompanyMismatchError
 from app.services.approval_service import ApprovalService
 from app.services.auth_service import AuthService
 from app.services.nav_soap_client import NavClientProtocol, NavCredentials
@@ -22,10 +23,15 @@ bearer_scheme = HTTPBearer(
 class AuthContext:
     token: str
     credentials: NavCredentials
+    company: Company
 
 
 def get_settings_from_state(request: Request) -> Settings:
     return request.app.state.settings
+
+
+def get_company_registry(request: Request) -> CompanyRegistry:
+    return request.app.state.companies
 
 
 def get_nav_client(request: Request) -> NavClientProtocol:
@@ -45,16 +51,27 @@ def get_approval_service(request: Request) -> ApprovalService:
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings_from_state)]
+CompaniesDep = Annotated[CompanyRegistry, Depends(get_company_registry)]
 NavClientDep = Annotated[NavClientProtocol, Depends(get_nav_client)]
 SessionsDep = Annotated[SessionManager, Depends(get_session_manager)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 ApprovalServiceDep = Annotated[ApprovalService, Depends(get_approval_service)]
+
+CompanyHeader = Annotated[
+    str | None,
+    Header(
+        alias="X-Company",
+        description="Company title, for example 'ASKU' or 'Girum Hospital'",
+    ),
+]
 
 
 async def get_current_session(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer_scheme)],
     sessions: SessionsDep,
+    companies: CompaniesDep,
+    company_header: CompanyHeader = None,
 ) -> AuthContext:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise AuthenticationRequiredError()
@@ -64,8 +81,15 @@ async def get_current_session(
         raise AuthenticationRequiredError()
 
     nav_credentials = sessions.resolve(token)
+    company = companies.get(nav_credentials.company)
+
+    if company_header and company_header.strip():
+        requested = companies.resolve(company_header)
+        if requested.id != company.id:
+            raise CompanyMismatchError()
+
     request.state.session_token = token
-    return AuthContext(token=token, credentials=nav_credentials)
+    return AuthContext(token=token, credentials=nav_credentials, company=company)
 
 
 CurrentSessionDep = Annotated[AuthContext, Depends(get_current_session)]

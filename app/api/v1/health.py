@@ -34,5 +34,6 @@ async def connection_health(
             connected=True,
             pending_count=count,
             identity=session.credentials.nav_identity,
+            company=session.company.title,
         ),
     )
