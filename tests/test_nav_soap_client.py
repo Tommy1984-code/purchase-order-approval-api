@@ -130,6 +130,12 @@ async def test_count_builds_ntlm_request_without_leaking_password(
             ["<orderNo>PO-1001</orderNo>"],
         ),
         (
+            "get_last_purchase_history",
+            ("PO-1001", 2),
+            "GetLastPurchaseHistoryAPI",
+            ["<orderNo>PO-1001</orderNo>", "<lineIndex>2</lineIndex>"],
+        ),
+        (
             "approve_order",
             ("PO-1001",),
             "ApproveOrder",
@@ -378,5 +384,7 @@ async def test_invalid_indexes_are_rejected_before_any_request(settings: Setting
         await client.get_pending_approval(credentials(), 0)
     with pytest.raises(ValueError):
         await client.get_order_line(credentials(), "PO-1001", 0)
+    with pytest.raises(ValueError):
+        await client.get_last_purchase_history(credentials(), "PO-1001", 0)
 
     assert session.calls == []

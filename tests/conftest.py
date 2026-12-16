@@ -95,6 +95,22 @@ def sample_history() -> dict[str, dict[str, Any]]:
 
 
 @pytest.fixture
+def sample_purchase_history() -> dict[tuple[str, int], dict[str, Any]]:
+    return {
+        ("PO-1001", 1): {
+            "previous_purchase": {
+                "vendor": "Berbero Petro Chemical plc",
+                "item": "A4 Paper",
+                "posting_date": "2017-03-03",
+                "quantity": 51359,
+                "total_price": 57290.96,
+            }
+        },
+        ("PO-1002", 2): {"previous_purchase": None},
+    }
+
+
+@pytest.fixture
 def sample_lines() -> dict[str, list[dict[str, Any]]]:
     return {
         "PO-1001": [
@@ -105,6 +121,8 @@ def sample_lines() -> dict[str, list[dict[str, Any]]]:
                 "unit_of_measure": "PCS",
                 "location_code": "10-A-RM-W",
                 "current_inventory": 18,
+                "current_unit_cost": 2.72,
+                "previous_unit_cost": 2.55,
                 "amount_including_vat": 68.82,
             }
         ],
@@ -116,6 +134,8 @@ def sample_lines() -> dict[str, list[dict[str, Any]]]:
                 "unit_of_measure": "PCS",
                 "location_code": "10-A-RM-W",
                 "current_inventory": 0,
+                "current_unit_cost": 3.19,
+                "previous_unit_cost": 3.05,
                 "amount_including_vat": 35.10,
             },
             {
@@ -125,6 +145,8 @@ def sample_lines() -> dict[str, list[dict[str, Any]]]:
                 "unit_of_measure": "BOX",
                 "location_code": "20-B-SH-1",
                 "current_inventory": 24.5,
+                "current_unit_cost": 2.65,
+                "previous_unit_cost": 2.60,
                 "amount_including_vat": 40.29,
             },
         ],

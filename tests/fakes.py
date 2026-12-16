@@ -14,6 +14,7 @@ class FakeNavClient:
         self.headers: dict[int, dict[str, Any]] = {}
         self.lines: dict[str, list[dict[str, Any]]] = {}
         self.history: dict[str, dict[str, Any]] = {}
+        self.purchase_history: dict[tuple[str, int], dict[str, Any]] = {}
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
         self.identities: list[str] = []
         self.passwords: list[str] = []
@@ -23,6 +24,7 @@ class FakeNavClient:
         self.line_count_errors: dict[str, Exception] = {}
         self.line_errors: dict[tuple[str, int], Exception] = {}
         self.history_errors: dict[str, Exception] = {}
+        self.purchase_history_errors: dict[tuple[str, int], Exception] = {}
         self.approve_error: Exception | None = None
         self.reject_error: Exception | None = None
 
@@ -81,6 +83,17 @@ class FakeNavClient:
         if error is not None:
             raise error
         return self.history[order_no]
+
+    async def get_last_purchase_history(
+        self, credentials: NavCredentials, order_no: str, line_index: int
+    ) -> dict[str, Any]:
+        self._record("get_last_purchase_history", credentials, order_no, line_index)
+        error = self.purchase_history_errors.get((order_no, line_index))
+        if error is not None:
+            raise error
+        return self.purchase_history.get(
+            (order_no, line_index), {"previous_purchase": None}
+        )
 
     async def approve_order(self, credentials: NavCredentials, order_no: str) -> dict[str, Any]:
         self._record("approve_order", credentials, order_no)

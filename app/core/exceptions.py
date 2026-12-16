@@ -49,6 +49,12 @@ class OrderNotFoundError(AppError):
     default_message = "Purchase Order not found or not assigned to you"
 
 
+class OrderLineNotFoundError(AppError):
+    status_code = 404
+    error_code = "LINE_NOT_FOUND"
+    default_message = "Purchase order line not found"
+
+
 class NavBusinessError(AppError):
     status_code = 409
     error_code = "BUSINESS_ERROR"

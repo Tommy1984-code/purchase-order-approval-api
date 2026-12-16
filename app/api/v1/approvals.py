@@ -7,6 +7,7 @@ from app.schemas.common import ApiResponse, ErrorResponse
 from app.schemas.purchase_order import (
     ApprovalData,
     ApprovalHistory,
+    ItemPurchaseHistory,
     OrderCountData,
     OrderListData,
     PurchaseOrder,
@@ -21,6 +22,15 @@ OrderNo = Annotated[
         max_length=20,
         pattern=r"^[A-Za-z0-9._-]+$",
         description="Purchase Order number",
+    ),
+]
+
+LineIndex = Annotated[
+    int,
+    Path(
+        ge=1,
+        le=100000,
+        description="1-based index of an item line in the Purchase Order",
     ),
 ]
 
@@ -111,6 +121,36 @@ async def get_history(
         message="Approval history retrieved",
         data=history,
     )
+
+
+@router.get(
+    "/{order_no}/lines/{line_index}/last-purchase",
+    response_model=ApiResponse[ItemPurchaseHistory],
+    summary="Get the last purchase history of an item line",
+    responses={
+        **_AUTH_RESPONSES,
+        403: {"model": ErrorResponse, "description": "Not authorized"},
+        404: {
+            "model": ErrorResponse,
+            "description": "Order or line not found, or order not pending",
+        },
+    },
+)
+async def get_last_purchase_history(
+    order_no: OrderNo,
+    line_index: LineIndex,
+    session: CurrentSessionDep,
+    approvals: ApprovalServiceDep,
+) -> ApiResponse[ItemPurchaseHistory]:
+    history = await approvals.get_last_purchase_history(
+        session.credentials, order_no, line_index
+    )
+    message = (
+        "No previous purchase history"
+        if history.previous_purchase is None
+        else "Last purchase history retrieved"
+    )
+    return ApiResponse(message=message, data=history)
 
 
 @router.post(

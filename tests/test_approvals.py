@@ -19,10 +19,12 @@ def seeded(
     sample_orders: dict[int, dict[str, Any]],
     sample_lines: dict[str, list[dict[str, Any]]],
     sample_history: dict[str, dict[str, Any]],
+    sample_purchase_history: dict[tuple[str, int], dict[str, Any]],
 ) -> FakeNavClient:
     fake_nav.headers = dict(sample_orders)
     fake_nav.lines = {key: list(value) for key, value in sample_lines.items()}
     fake_nav.history = dict(sample_history)
+    fake_nav.purchase_history = dict(sample_purchase_history)
     return fake_nav
 
 
@@ -59,6 +61,8 @@ def test_list_returns_all_pending_orders_with_lines(
             "unit_of_measure": "PCS",
             "location_code": "10-A-RM-W",
             "current_inventory": 18.0,
+            "current_unit_cost": 2.72,
+            "previous_unit_cost": 2.55,
             "amount_including_vat": 68.82,
         }
     ]
@@ -68,6 +72,8 @@ def test_list_returns_all_pending_orders_with_lines(
     assert second["items"][1]["unit_of_measure"] == "BOX"
     assert second["items"][1]["location_code"] == "20-B-SH-1"
     assert second["items"][1]["current_inventory"] == 24.5
+    assert second["items"][1]["current_unit_cost"] == 2.65
+    assert second["items"][1]["previous_unit_cost"] == 2.6
     assert second["items"][1]["amount_including_vat"] == 40.29
 
 
@@ -85,6 +91,24 @@ def test_lines_without_inventory_default_to_zero(
     assert orders[0]["items"][0]["current_inventory"] == 0.0
     assert orders[1]["items"][0]["current_inventory"] == 0.0
     assert orders[1]["items"][1]["current_inventory"] == 0.0
+
+
+def test_lines_without_unit_costs_default_to_zero(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    del seeded.lines["PO-1001"][0]["current_unit_cost"]
+    seeded.lines["PO-1001"][0]["previous_unit_cost"] = None
+    seeded.lines["PO-1002"][0]["current_unit_cost"] = "not-a-number"
+    seeded.lines["PO-1002"][1]["previous_unit_cost"] = ""
+
+    response = client.get(APPROVALS_URL, headers=auth_headers)
+
+    assert response.status_code == 200
+    orders = response.json()["data"]["orders"]
+    assert orders[0]["items"][0]["current_unit_cost"] == 0.0
+    assert orders[0]["items"][0]["previous_unit_cost"] == 0.0
+    assert orders[1]["items"][0]["current_unit_cost"] == 0.0
+    assert orders[1]["items"][1]["previous_unit_cost"] == 0.0
 
 
 def test_list_returns_empty_payload_when_nothing_is_pending(
@@ -375,6 +399,136 @@ def test_history_nav_failure_is_reported_as_bad_gateway(
     seeded.history_errors["PO-1001"] = NavSoapError()
 
     response = client.get(f"{APPROVALS_URL}/PO-1001/history", headers=auth_headers)
+
+    body = assert_error(response, 502, "UPSTREAM_ERROR")
+    assert "PO-1001" in body["message"]
+
+
+def test_last_purchase_history_returns_previous_purchase(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    response = client.get(
+        f"{APPROVALS_URL}/PO-1001/lines/1/last-purchase", headers=auth_headers
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["message"] == "Last purchase history retrieved"
+    assert body["data"] == {
+        "order_no": "PO-1001",
+        "line_index": 1,
+        "previous_purchase": {
+            "vendor": "Berbero Petro Chemical plc",
+            "item": "A4 Paper",
+            "posting_date": "2017-03-03",
+            "quantity": 51359.0,
+            "total_price": 57290.96,
+        },
+    }
+    assert operations(seeded)[-1] == "get_last_purchase_history"
+    assert seeded.calls[-1][1] == ("PO-1001", 1)
+
+
+def test_last_purchase_history_returns_null_when_none_exists(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    response = client.get(
+        f"{APPROVALS_URL}/PO-1002/lines/2/last-purchase", headers=auth_headers
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["message"] == "No previous purchase history"
+    assert body["data"] == {
+        "order_no": "PO-1002",
+        "line_index": 2,
+        "previous_purchase": None,
+    }
+
+
+def test_last_purchase_history_requires_authentication(
+    client: TestClient, seeded: FakeNavClient
+) -> None:
+    response = client.get(f"{APPROVALS_URL}/PO-1001/lines/1/last-purchase")
+
+    assert_error(response, 401, "AUTHENTICATION_REQUIRED")
+    assert "get_last_purchase_history" not in operations(seeded)
+
+
+def test_last_purchase_history_rejects_non_positive_line_index(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    response = client.get(
+        f"{APPROVALS_URL}/PO-1001/lines/0/last-purchase", headers=auth_headers
+    )
+
+    assert_error(response, 422, "VALIDATION_ERROR")
+    assert "get_last_purchase_history" not in operations(seeded)
+
+
+@pytest.mark.parametrize(
+    ("message", "status_code", "error_code"),
+    [
+        ("You are not authorized to view this order", 403, "UNAUTHORIZED"),
+        ("Purchase order not found", 404, "ORDER_NOT_FOUND"),
+        ("Purchase order is not pending approval", 404, "ORDER_NOT_FOUND"),
+        ("Purchase order line not found", 404, "LINE_NOT_FOUND"),
+        ("Could not read purchase history", 409, "BUSINESS_ERROR"),
+    ],
+)
+def test_last_purchase_history_maps_nav_errors(
+    client: TestClient,
+    seeded: FakeNavClient,
+    auth_headers,
+    message: str,
+    status_code: int,
+    error_code: str,
+) -> None:
+    seeded.purchase_history[("PO-1001", 1)] = {"error": message}
+
+    response = client.get(
+        f"{APPROVALS_URL}/PO-1001/lines/1/last-purchase", headers=auth_headers
+    )
+
+    body = assert_error(response, status_code, error_code)
+    assert body["message"] == message
+
+
+def test_last_purchase_history_invalid_payload_is_bad_gateway(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    seeded.purchase_history[("PO-1001", 1)] = {"previous_purchase": "not-an-object"}
+
+    response = client.get(
+        f"{APPROVALS_URL}/PO-1001/lines/1/last-purchase", headers=auth_headers
+    )
+
+    body = assert_error(response, 502, "INVALID_UPSTREAM_RESPONSE")
+    assert body["details"] == {"order_no": "PO-1001", "line_index": 1}
+
+
+def test_last_purchase_history_invalid_date_is_bad_gateway(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    seeded.purchase_history[("PO-1001", 1)] = {
+        "previous_purchase": {"vendor": "Acme", "posting_date": "not-a-date"}
+    }
+
+    response = client.get(
+        f"{APPROVALS_URL}/PO-1001/lines/1/last-purchase", headers=auth_headers
+    )
+
+    assert_error(response, 502, "INVALID_UPSTREAM_RESPONSE")
+
+
+def test_last_purchase_history_nav_failure_is_bad_gateway(
+    client: TestClient, seeded: FakeNavClient, auth_headers
+) -> None:
+    seeded.purchase_history_errors[("PO-1001", 1)] = NavSoapError()
+
+    response = client.get(
+        f"{APPROVALS_URL}/PO-1001/lines/1/last-purchase", headers=auth_headers
+    )
 
     body = assert_error(response, 502, "UPSTREAM_ERROR")
     assert "PO-1001" in body["message"]

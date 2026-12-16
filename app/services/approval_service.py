@@ -9,6 +9,7 @@ from app.core.exceptions import (
     AppError,
     NavBusinessError,
     NavResponseError,
+    OrderLineNotFoundError,
     OrderNotFoundError,
     UnauthorizedError,
 )
@@ -17,6 +18,7 @@ from app.schemas.purchase_order import (
     ActionResult,
     ApprovalData,
     ApprovalHistory,
+    ItemPurchaseHistory,
     OrderHeader,
     OrderLine,
     PurchaseOrder,
@@ -64,6 +66,44 @@ class ApprovalService:
             raise NavResponseError(
                 "Received an invalid approval history",
                 details={"order_no": header.order_no},
+            ) from exc
+
+    async def get_last_purchase_history(
+        self, credentials: NavCredentials, order_no: str, line_index: int
+    ) -> ItemPurchaseHistory:
+        if line_index < 1:
+            raise ValueError("line_index must be greater than zero")
+        try:
+            payload = await self._nav.get_last_purchase_history(
+                credentials, order_no, line_index
+            )
+        except AppError as exc:
+            raise self._with_order_context(exc, order_no) from exc
+
+        error = payload.get("error")
+        if error is not None:
+            message = str(error).strip() or "Purchase history could not be retrieved"
+            lowered = message.casefold()
+            if "not authorized" in lowered:
+                raise UnauthorizedError(message)
+            if "line not found" in lowered:
+                raise OrderLineNotFoundError(message)
+            if "not pending" in lowered or "not found" in lowered:
+                raise OrderNotFoundError(message)
+            raise NavBusinessError(message)
+
+        try:
+            return ItemPurchaseHistory.model_validate(
+                {
+                    "order_no": order_no,
+                    "line_index": line_index,
+                    "previous_purchase": payload.get("previous_purchase"),
+                }
+            )
+        except ValidationError as exc:
+            raise NavResponseError(
+                "Received an invalid purchase history",
+                details={"order_no": order_no, "line_index": line_index},
             ) from exc
 
     async def approve(self, credentials: NavCredentials, order_no: str) -> ApprovalData:

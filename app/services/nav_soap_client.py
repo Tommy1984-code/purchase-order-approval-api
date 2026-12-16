@@ -65,6 +65,10 @@ class NavClientProtocol(Protocol):
         self, credentials: NavCredentials, order_no: str
     ) -> dict[str, Any]: ...
 
+    async def get_last_purchase_history(
+        self, credentials: NavCredentials, order_no: str, line_index: int
+    ) -> dict[str, Any]: ...
+
     async def approve_order(
         self, credentials: NavCredentials, order_no: str
     ) -> dict[str, Any]: ...
@@ -141,6 +145,19 @@ class NavSoapClient:
             credentials,
             "GetApprovalHistoryAPI",
             [("orderNo", order_no)],
+            retryable=True,
+        )
+        return parse_json_object(result)
+
+    async def get_last_purchase_history(
+        self, credentials: NavCredentials, order_no: str, line_index: int
+    ) -> dict[str, Any]:
+        if line_index < 1:
+            raise ValueError("line_index must be greater than zero")
+        result = await self._call(
+            credentials,
+            "GetLastPurchaseHistoryAPI",
+            [("orderNo", order_no), ("lineIndex", line_index)],
             retryable=True,
         )
         return parse_json_object(result)
@@ -337,6 +354,13 @@ class NavRouter:
     ) -> dict[str, Any]:
         return await self.client_for(credentials).get_approval_history(
             credentials, order_no
+        )
+
+    async def get_last_purchase_history(
+        self, credentials: NavCredentials, order_no: str, line_index: int
+    ) -> dict[str, Any]:
+        return await self.client_for(credentials).get_last_purchase_history(
+            credentials, order_no, line_index
         )
 
     async def approve_order(

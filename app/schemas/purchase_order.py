@@ -19,6 +19,8 @@ class OrderLine(BaseModel):
     unit_of_measure: str = ""
     location_code: str = ""
     current_inventory: Decimal = Decimal("0")
+    current_unit_cost: Decimal = Decimal("0")
+    previous_unit_cost: Decimal = Decimal("0")
     amount_including_vat: Decimal
 
     @field_validator("unit_of_measure", "location_code", mode="before")
@@ -33,10 +35,15 @@ class OrderLine(BaseModel):
     def parse_decimal(cls, value: object) -> Decimal:
         return _as_decimal(value)
 
-    @field_validator("current_inventory", mode="before")
+    @field_validator(
+        "current_inventory",
+        "current_unit_cost",
+        "previous_unit_cost",
+        mode="before",
+    )
     @classmethod
     def parse_inventory(cls, value: object) -> Decimal:
-        """Inventory is display-only, so bad input must not fail the order."""
+        """Display-only numbers, so bad input must not fail the order."""
         if value is None or (isinstance(value, str) and not value.strip()):
             return Decimal("0")
         try:
@@ -44,7 +51,13 @@ class OrderLine(BaseModel):
         except (InvalidOperation, ValueError):
             return Decimal("0")
 
-    @field_serializer("quantity", "current_inventory", "amount_including_vat")
+    @field_serializer(
+        "quantity",
+        "current_inventory",
+        "current_unit_cost",
+        "previous_unit_cost",
+        "amount_including_vat",
+    )
     def serialize_decimal(self, value: Decimal) -> float:
         return float(value)
 
@@ -138,3 +151,47 @@ class ApprovalHistory(BaseModel):
         if value is None:
             return ""
         return str(value).strip()
+
+
+class PreviousPurchase(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    vendor: str = ""
+    item: str = ""
+    posting_date: date | None = None
+    quantity: Decimal = Decimal("0")
+    total_price: Decimal = Decimal("0")
+
+    @field_validator("vendor", "item", mode="before")
+    @classmethod
+    def parse_text(cls, value: object) -> str:
+        if value is None:
+            return ""
+        return str(value).strip()
+
+    @field_validator("posting_date", mode="before")
+    @classmethod
+    def parse_posting_date(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("quantity", "total_price", mode="before")
+    @classmethod
+    def parse_number(cls, value: object) -> Decimal:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return Decimal("0")
+        try:
+            return _as_decimal(value)
+        except (InvalidOperation, ValueError):
+            return Decimal("0")
+
+    @field_serializer("quantity", "total_price")
+    def serialize_decimal(self, value: Decimal) -> float:
+        return float(value)
+
+
+class ItemPurchaseHistory(BaseModel):
+    order_no: str
+    line_index: int
+    previous_purchase: PreviousPurchase | None = None
