@@ -207,7 +207,15 @@ class NavSoapClient:
             [("orderIndex", 0)],
             retryable=True,
         )
-        return parse_int(result)
+        payload = parse_json_object(result)
+        error = payload.get("error")
+        if error is not None:
+            message = str(error).strip() or "The released order count request failed"
+            raise NavResponseError(message)
+        count = payload.get("count")
+        if isinstance(count, bool) or not isinstance(count, int):
+            raise NavResponseError("Received an invalid released order count")
+        return count
 
     async def get_released_order_summary(
         self, credentials: NavCredentials, order_index: int

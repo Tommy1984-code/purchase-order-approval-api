@@ -188,8 +188,11 @@ async def test_operations_send_wsdl_parameter_names(
 ) -> None:
     payload = {"success": True, "message": "ok"}
     numeric = {"get_pending_approvals_count", "get_order_line_count",
-               "get_released_orders_count", "end_my_web_sessions"}
-    return_value = "0" if method in numeric else json.dumps(payload)
+               "end_my_web_sessions"}
+    if method == "get_released_orders_count":
+        return_value = json.dumps({"count": 0})
+    else:
+        return_value = "0" if method in numeric else json.dumps(payload)
     session = FakeSession([FakeResponse(envelope(operation, return_value))])
     client = make_client(settings, session)
 
@@ -426,10 +429,12 @@ async def test_invalid_indexes_are_rejected_before_any_request(settings: Setting
     assert session.calls == []
 
 
-async def test_released_order_count_parses_the_numeric_result(
+async def test_released_order_count_parses_the_json_count(
     settings: Settings,
 ) -> None:
-    session = FakeSession([FakeResponse(envelope("GetReleasedOrdersAPI", "5"))])
+    session = FakeSession(
+        [FakeResponse(envelope("GetReleasedOrdersAPI", json.dumps({"count": 5})))]
+    )
     client = make_client(settings, session)
 
     result = await client.get_released_orders_count(credentials())
@@ -437,6 +442,27 @@ async def test_released_order_count_parses_the_numeric_result(
     assert result == 5
     body = session.calls[0][1]["data"].decode()
     assert "<orderIndex>0</orderIndex>" in body
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "not json",
+        json.dumps({"error": "Database is busy"}),
+        json.dumps({}),
+        json.dumps({"count": "5"}),
+        json.dumps({"count": True}),
+        json.dumps({"count": 5.5}),
+    ],
+)
+async def test_released_order_count_rejects_unexpected_results(
+    settings: Settings, payload: str
+) -> None:
+    session = FakeSession([FakeResponse(envelope("GetReleasedOrdersAPI", payload))])
+    client = make_client(settings, session)
+
+    with pytest.raises(NavResponseError):
+        await client.get_released_orders_count(credentials())
 
 
 async def test_released_order_summary_returns_json(settings: Settings) -> None:
