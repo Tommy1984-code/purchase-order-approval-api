@@ -77,6 +77,22 @@ class NavClientProtocol(Protocol):
         self, credentials: NavCredentials, order_no: str
     ) -> dict[str, Any]: ...
 
+    async def get_released_orders_count(self, credentials: NavCredentials) -> int: ...
+
+    async def get_released_order_summary(
+        self, credentials: NavCredentials, order_index: int
+    ) -> dict[str, Any]: ...
+
+    async def get_released_order(
+        self, credentials: NavCredentials, order_no: str
+    ) -> dict[str, Any]: ...
+
+    async def get_released_order_line(
+        self, credentials: NavCredentials, order_no: str, line_index: int
+    ) -> dict[str, Any]: ...
+
+    async def end_my_web_sessions(self, credentials: NavCredentials) -> int: ...
+
 
 class NavSoapClient:
     def __init__(
@@ -183,6 +199,61 @@ class NavSoapClient:
             retryable=False,
         )
         return parse_json_object(result)
+
+    async def get_released_orders_count(self, credentials: NavCredentials) -> int:
+        result = await self._call(
+            credentials,
+            "GetReleasedOrdersAPI",
+            [("orderIndex", 0)],
+            retryable=True,
+        )
+        return parse_int(result)
+
+    async def get_released_order_summary(
+        self, credentials: NavCredentials, order_index: int
+    ) -> dict[str, Any]:
+        if order_index < 1:
+            raise ValueError("order_index must be greater than zero")
+        result = await self._call(
+            credentials,
+            "GetReleasedOrdersAPI",
+            [("orderIndex", order_index)],
+            retryable=True,
+        )
+        return parse_json_object(result)
+
+    async def get_released_order(
+        self, credentials: NavCredentials, order_no: str
+    ) -> dict[str, Any]:
+        result = await self._call(
+            credentials,
+            "GetReleasedOrderAPI",
+            [("orderNo", order_no)],
+            retryable=True,
+        )
+        return parse_json_object(result)
+
+    async def get_released_order_line(
+        self, credentials: NavCredentials, order_no: str, line_index: int
+    ) -> dict[str, Any]:
+        if line_index < 1:
+            raise ValueError("line_index must be greater than zero")
+        result = await self._call(
+            credentials,
+            "GetReleasedOrderLineAPI",
+            [("orderNo", order_no), ("lineIndex", line_index)],
+            retryable=True,
+        )
+        return parse_json_object(result)
+
+    async def end_my_web_sessions(self, credentials: NavCredentials) -> int:
+        result = await self._call(
+            credentials,
+            "EndMyWebSessions",
+            [],
+            retryable=False,
+        )
+        return parse_int(result)
 
     async def _call(
         self,
@@ -372,3 +443,30 @@ class NavRouter:
         self, credentials: NavCredentials, order_no: str
     ) -> dict[str, Any]:
         return await self.client_for(credentials).reject_order(credentials, order_no)
+
+    async def get_released_orders_count(self, credentials: NavCredentials) -> int:
+        return await self.client_for(credentials).get_released_orders_count(credentials)
+
+    async def get_released_order_summary(
+        self, credentials: NavCredentials, order_index: int
+    ) -> dict[str, Any]:
+        return await self.client_for(credentials).get_released_order_summary(
+            credentials, order_index
+        )
+
+    async def get_released_order(
+        self, credentials: NavCredentials, order_no: str
+    ) -> dict[str, Any]:
+        return await self.client_for(credentials).get_released_order(
+            credentials, order_no
+        )
+
+    async def get_released_order_line(
+        self, credentials: NavCredentials, order_no: str, line_index: int
+    ) -> dict[str, Any]:
+        return await self.client_for(credentials).get_released_order_line(
+            credentials, order_no, line_index
+        )
+
+    async def end_my_web_sessions(self, credentials: NavCredentials) -> int:
+        return await self.client_for(credentials).end_my_web_sessions(credentials)

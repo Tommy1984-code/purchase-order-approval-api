@@ -10,6 +10,7 @@ from app.core.exceptions import AuthenticationRequiredError, CompanyMismatchErro
 from app.services.approval_service import ApprovalService
 from app.services.auth_service import AuthService
 from app.services.nav_soap_client import NavClientProtocol, NavCredentials
+from app.services.released_order_service import ReleasedOrderService
 from app.services.session_store import SessionManager
 
 bearer_scheme = HTTPBearer(
@@ -50,12 +51,19 @@ def get_approval_service(request: Request) -> ApprovalService:
     return request.app.state.approval_service
 
 
+def get_released_order_service(request: Request) -> ReleasedOrderService:
+    return request.app.state.released_order_service
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings_from_state)]
 CompaniesDep = Annotated[CompanyRegistry, Depends(get_company_registry)]
 NavClientDep = Annotated[NavClientProtocol, Depends(get_nav_client)]
 SessionsDep = Annotated[SessionManager, Depends(get_session_manager)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 ApprovalServiceDep = Annotated[ApprovalService, Depends(get_approval_service)]
+ReleasedOrderServiceDep = Annotated[
+    ReleasedOrderService, Depends(get_released_order_service)
+]
 
 CompanyHeader = Annotated[
     str | None,

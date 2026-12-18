@@ -147,6 +147,36 @@ async def test_count_builds_ntlm_request_without_leaking_password(
             "RejectOrder",
             ["<orderNo>PO-1001</orderNo>"],
         ),
+        (
+            "get_released_orders_count",
+            (),
+            "GetReleasedOrdersAPI",
+            ["<orderIndex>0</orderIndex>"],
+        ),
+        (
+            "get_released_order_summary",
+            (2,),
+            "GetReleasedOrdersAPI",
+            ["<orderIndex>2</orderIndex>"],
+        ),
+        (
+            "get_released_order",
+            ("PO-1001",),
+            "GetReleasedOrderAPI",
+            ["<orderNo>PO-1001</orderNo>"],
+        ),
+        (
+            "get_released_order_line",
+            ("PO-1001", 2),
+            "GetReleasedOrderLineAPI",
+            ["<orderNo>PO-1001</orderNo>", "<lineIndex>2</lineIndex>"],
+        ),
+        (
+            "end_my_web_sessions",
+            (),
+            "EndMyWebSessions",
+            [],
+        ),
     ],
 )
 async def test_operations_send_wsdl_parameter_names(
@@ -157,7 +187,9 @@ async def test_operations_send_wsdl_parameter_names(
     expected_parameters: list[str],
 ) -> None:
     payload = {"success": True, "message": "ok"}
-    return_value = "0" if operation.endswith("Count") else json.dumps(payload)
+    numeric = {"get_pending_approvals_count", "get_order_line_count",
+               "get_released_orders_count", "end_my_web_sessions"}
+    return_value = "0" if method in numeric else json.dumps(payload)
     session = FakeSession([FakeResponse(envelope(operation, return_value))])
     client = make_client(settings, session)
 
@@ -386,5 +418,49 @@ async def test_invalid_indexes_are_rejected_before_any_request(settings: Setting
         await client.get_order_line(credentials(), "PO-1001", 0)
     with pytest.raises(ValueError):
         await client.get_last_purchase_history(credentials(), "PO-1001", 0)
+    with pytest.raises(ValueError):
+        await client.get_released_order_summary(credentials(), 0)
+    with pytest.raises(ValueError):
+        await client.get_released_order_line(credentials(), "PO-1001", 0)
 
     assert session.calls == []
+
+
+async def test_released_order_count_parses_the_numeric_result(
+    settings: Settings,
+) -> None:
+    session = FakeSession([FakeResponse(envelope("GetReleasedOrdersAPI", "5"))])
+    client = make_client(settings, session)
+
+    result = await client.get_released_orders_count(credentials())
+
+    assert result == 5
+    body = session.calls[0][1]["data"].decode()
+    assert "<orderIndex>0</orderIndex>" in body
+
+
+async def test_released_order_summary_returns_json(settings: Settings) -> None:
+    payload = {
+        "order_no": "19PO-000392",
+        "vendor": "Burayu Factory Fuel (Fantu )",
+        "approved_on": "2026-12-15T08:37:19.89Z",
+        "total_amount": 112.08,
+    }
+    session = FakeSession(
+        [FakeResponse(envelope("GetReleasedOrdersAPI", json.dumps(payload)))]
+    )
+    client = make_client(settings, session)
+
+    assert await client.get_released_order_summary(credentials(), 1) == payload
+
+
+async def test_end_my_web_sessions_parses_the_stopped_count(
+    settings: Settings,
+) -> None:
+    session = FakeSession([FakeResponse(envelope("EndMyWebSessions", "2"))])
+    client = make_client(settings, session)
+
+    assert await client.end_my_web_sessions(credentials()) == 2
+    request = session.calls[0][1]
+    assert request["headers"]["SOAPAction"] == f"{NAMESPACE}:EndMyWebSessions"
+    assert b"<EndMyWebSessions" in request["data"]

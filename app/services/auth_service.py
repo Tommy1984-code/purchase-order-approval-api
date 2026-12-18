@@ -1,3 +1,4 @@
+import logging
 import math
 import time
 from collections import deque
@@ -6,6 +7,7 @@ from collections.abc import Callable
 from app.core.companies import Company, CompanyRegistry
 from app.core.config import Settings
 from app.core.exceptions import (
+    AppError,
     InvalidCredentialsError,
     NavAuthenticationError,
     NavAuthorizationError,
@@ -15,6 +17,8 @@ from app.core.exceptions import (
 from app.schemas.auth import LoginData, LoginRequest
 from app.services.nav_soap_client import NavClientProtocol, NavCredentials
 from app.services.session_store import SessionManager
+
+logger = logging.getLogger("app.auth")
 
 
 class LoginRateLimiter:
@@ -119,5 +123,26 @@ class AuthService:
             company_id=company.id,
         )
 
-    def logout(self, token: str) -> None:
-        self._sessions.revoke(token)
+    async def logout(self, token: str) -> int:
+        """End the NAV web sessions and revoke the API token.
+
+        NAV cleanup is best effort: the local token is revoked even when NAV
+        is unreachable, so the app can always sign out. The returned count is
+        the number of other NAV sessions NAV stopped.
+        """
+        credentials = self._sessions.resolve(token)
+        try:
+            try:
+                stopped = await self._nav.end_my_web_sessions(credentials)
+            except AppError as exc:
+                logger.warning(
+                    "nav_logout_cleanup_failed",
+                    extra={
+                        "error_code": exc.error_code,
+                        "identity": credentials.nav_identity,
+                    },
+                )
+                return 0
+            return max(0, stopped)
+        finally:
+            self._sessions.revoke(token)

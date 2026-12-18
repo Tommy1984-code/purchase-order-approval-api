@@ -37,3 +37,4 @@ class ConnectionHealthData(BaseModel):
 
 class LogoutData(BaseModel):
     logged_out: bool = True
+    sessions_stopped: int = 0

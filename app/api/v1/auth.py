@@ -53,5 +53,8 @@ async def logout(
     session: CurrentSessionDep,
     auth: AuthServiceDep,
 ) -> ApiResponse[LogoutData]:
-    auth.logout(session.token)
-    return ApiResponse(message="Logged out", data=LogoutData())
+    sessions_stopped = await auth.logout(session.token)
+    return ApiResponse(
+        message="Logged out",
+        data=LogoutData(sessions_stopped=sessions_stopped),
+    )

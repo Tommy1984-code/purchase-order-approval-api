@@ -14,6 +14,7 @@ from app.middleware.request_context import RequestContextMiddleware
 from app.services.approval_service import ApprovalService
 from app.services.auth_service import AuthService
 from app.services.nav_soap_client import NavClientProtocol, NavRouter, NavSoapClient
+from app.services.released_order_service import ReleasedOrderService
 from app.services.session_store import SessionManager
 
 logger = logging.getLogger("app")
@@ -34,6 +35,10 @@ OPENAPI_TAGS = [
     {
         "name": "Approvals",
         "description": "Pending Purchase Orders and whole-order approval or rejection.",
+    },
+    {
+        "name": "Released Orders",
+        "description": "Approved Purchase Orders that are released and waiting for invoice.",
     },
 ]
 
@@ -102,6 +107,7 @@ def create_app(
         app.state.nav_client,
         settings,
     )
+    app.state.released_order_service = ReleasedOrderService(app.state.nav_client)
 
     if settings.cors_origins:
         app.add_middleware(

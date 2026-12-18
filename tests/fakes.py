@@ -15,6 +15,11 @@ class FakeNavClient:
         self.lines: dict[str, list[dict[str, Any]]] = {}
         self.history: dict[str, dict[str, Any]] = {}
         self.purchase_history: dict[tuple[str, int], dict[str, Any]] = {}
+        self.released_orders: dict[int, dict[str, Any]] = {}
+        self.released_count_override: int | None = None
+        self.released_details: dict[str, dict[str, Any]] = {}
+        self.released_lines: dict[str, list[dict[str, Any]]] = {}
+        self.stopped_sessions: int = 0
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
         self.identities: list[str] = []
         self.passwords: list[str] = []
@@ -27,6 +32,11 @@ class FakeNavClient:
         self.purchase_history_errors: dict[tuple[str, int], Exception] = {}
         self.approve_error: Exception | None = None
         self.reject_error: Exception | None = None
+        self.released_count_error: Exception | None = None
+        self.released_summary_errors: dict[int, Exception] = {}
+        self.released_detail_errors: dict[str, Exception] = {}
+        self.released_line_errors: dict[tuple[str, int], Exception] = {}
+        self.end_sessions_error: Exception | None = None
 
         self.approve_payload: dict[str, Any] = {
             "success": True,
@@ -108,6 +118,47 @@ class FakeNavClient:
             raise self.reject_error
         self.rejected.append(order_no)
         return self.reject_payload
+
+    async def get_released_orders_count(self, credentials: NavCredentials) -> int:
+        self._record("get_released_orders_count", credentials)
+        if self.released_count_error is not None:
+            raise self.released_count_error
+        if self.released_count_override is not None:
+            return self.released_count_override
+        return len(self.released_orders)
+
+    async def get_released_order_summary(
+        self, credentials: NavCredentials, order_index: int
+    ) -> dict[str, Any]:
+        self._record("get_released_order_summary", credentials, order_index)
+        error = self.released_summary_errors.get(order_index)
+        if error is not None:
+            raise error
+        return self.released_orders[order_index]
+
+    async def get_released_order(
+        self, credentials: NavCredentials, order_no: str
+    ) -> dict[str, Any]:
+        self._record("get_released_order", credentials, order_no)
+        error = self.released_detail_errors.get(order_no)
+        if error is not None:
+            raise error
+        return self.released_details[order_no]
+
+    async def get_released_order_line(
+        self, credentials: NavCredentials, order_no: str, line_index: int
+    ) -> dict[str, Any]:
+        self._record("get_released_order_line", credentials, order_no, line_index)
+        error = self.released_line_errors.get((order_no, line_index))
+        if error is not None:
+            raise error
+        return self.released_lines[order_no][line_index - 1]
+
+    async def end_my_web_sessions(self, credentials: NavCredentials) -> int:
+        self._record("end_my_web_sessions", credentials)
+        if self.end_sessions_error is not None:
+            raise self.end_sessions_error
+        return self.stopped_sessions
 
 
 def assert_error(response, status_code: int, error_code: str) -> dict[str, Any]:

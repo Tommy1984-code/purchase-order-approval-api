@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path
 
 from app.api.deps import ApprovalServiceDep, CurrentSessionDep
+from app.api.params import OrderNo
 from app.schemas.common import ApiResponse, ErrorResponse
 from app.schemas.purchase_order import (
     ApprovalData,
@@ -14,16 +15,6 @@ from app.schemas.purchase_order import (
 )
 
 router = APIRouter(prefix="/approvals", tags=["Approvals"])
-
-OrderNo = Annotated[
-    str,
-    Path(
-        min_length=1,
-        max_length=20,
-        pattern=r"^[A-Za-z0-9._-]+$",
-        description="Purchase Order number",
-    ),
-]
 
 LineIndex = Annotated[
     int,

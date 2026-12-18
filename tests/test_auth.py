@@ -3,7 +3,7 @@ import hashlib
 from fastapi.testclient import TestClient
 
 from app.core.exceptions import NavAuthenticationError, NavAuthorizationError, NavSoapError
-from tests.fakes import FakeNavClient, assert_error
+from tests.fakes import FakeNavClient, assert_error, operations
 
 LOGIN_URL = "/api/v1/auth/login"
 VALID_PASSWORD = "correct-horse-battery-staple"
@@ -148,8 +148,34 @@ def test_logout_revokes_the_token(client: TestClient, auth_headers: dict[str, st
     logout = client.post("/api/v1/auth/logout", headers=auth_headers)
 
     assert logout.status_code == 200
-    assert logout.json()["data"] == {"logged_out": True}
+    assert logout.json()["data"] == {"logged_out": True, "sessions_stopped": 0}
 
+    replay = client.get("/api/v1/approvals/count", headers=auth_headers)
+    assert_error(replay, 401, "SESSION_EXPIRED")
+
+
+def test_logout_stops_nav_web_sessions_and_reports_the_count(
+    client: TestClient, fake_nav: FakeNavClient, auth_headers: dict[str, str]
+) -> None:
+    fake_nav.stopped_sessions = 2
+
+    logout = client.post("/api/v1/auth/logout", headers=auth_headers)
+
+    assert logout.status_code == 200
+    assert logout.json()["data"] == {"logged_out": True, "sessions_stopped": 2}
+    assert operations(fake_nav)[-1] == "end_my_web_sessions"
+    assert fake_nav.identities[-1] == "EXAMPLE\\jdoe"
+
+
+def test_logout_revokes_the_token_even_when_nav_cleanup_fails(
+    client: TestClient, fake_nav: FakeNavClient, auth_headers: dict[str, str]
+) -> None:
+    fake_nav.end_sessions_error = NavSoapError()
+
+    logout = client.post("/api/v1/auth/logout", headers=auth_headers)
+
+    assert logout.status_code == 200
+    assert logout.json()["data"] == {"logged_out": True, "sessions_stopped": 0}
     replay = client.get("/api/v1/approvals/count", headers=auth_headers)
     assert_error(replay, 401, "SESSION_EXPIRED")
 

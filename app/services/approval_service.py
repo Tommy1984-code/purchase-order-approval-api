@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from typing import Any
 
@@ -23,6 +22,8 @@ from app.schemas.purchase_order import (
     OrderLine,
     PurchaseOrder,
 )
+from app.services.async_tasks import gather_or_cancel
+from app.services.nav_errors import with_order_context
 from app.services.nav_soap_client import NavClientProtocol, NavCredentials
 
 logger = logging.getLogger("app.approvals")
@@ -41,7 +42,7 @@ class ApprovalService:
         if not headers:
             return []
 
-        return await self._gather(
+        return await gather_or_cancel(
             [self._load_order(credentials, header) for header in headers]
         )
 
@@ -125,7 +126,7 @@ class ApprovalService:
         if count == 0:
             return []
 
-        raw_headers = await self._gather(
+        raw_headers = await gather_or_cancel(
             [
                 self._nav.get_pending_approval(credentials, index)
                 for index in range(1, count + 1)
@@ -174,7 +175,7 @@ class ApprovalService:
             if line_count == 0:
                 items: list[OrderLine] = []
             else:
-                raw_lines = await self._gather(
+                raw_lines = await gather_or_cancel(
                     [
                         self._nav.get_order_line(credentials, header.order_no, index)
                         for index in range(1, line_count + 1)
@@ -192,17 +193,6 @@ class ApprovalService:
             )
         except AppError as exc:
             raise self._with_order_context(exc, header.order_no) from exc
-
-    @staticmethod
-    async def _gather(coroutines: list[Any]) -> list[Any]:
-        tasks = [asyncio.create_task(coroutine) for coroutine in coroutines]
-        try:
-            return await asyncio.gather(*tasks)
-        except BaseException:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            raise
 
     @staticmethod
     def _parse_line(raw_line: dict[str, Any], order_no: str) -> OrderLine:
@@ -250,9 +240,4 @@ class ApprovalService:
 
     @staticmethod
     def _with_order_context(exc: AppError, order_no: str) -> AppError:
-        details = dict(exc.details) if isinstance(exc.details, dict) else {}
-        details["order_no"] = order_no
-        exc.details = details
-        if order_no not in exc.message:
-            exc.message = f"{exc.message} (Purchase Order {order_no})"
-        return exc
+        return with_order_context(exc, order_no)
