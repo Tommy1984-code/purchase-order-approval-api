@@ -10,6 +10,7 @@ from app.core.companies import CompanyRegistry
 from app.core.config import Settings, get_settings
 from app.core.exception_handlers import register_exception_handlers
 from app.core.logging import setup_logging
+from app.middleware.docs_gate import DocsLocalOnlyMiddleware
 from app.middleware.request_context import RequestContextMiddleware
 from app.services.approval_service import ApprovalService
 from app.services.auth_service import AuthService
@@ -128,6 +129,9 @@ def create_app(
             TrustedHostMiddleware,
             allowed_hosts=settings.trusted_hosts,
         )
+
+    if docs_enabled and settings.docs_local_only:
+        app.add_middleware(DocsLocalOnlyMiddleware)
 
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)

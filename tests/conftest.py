@@ -33,7 +33,7 @@ def fake_nav() -> FakeNavClient:
 @pytest.fixture
 def client(settings: Settings, fake_nav: FakeNavClient) -> Iterator[TestClient]:
     app = create_app(settings=settings, nav_client=fake_nav)
-    with TestClient(app) as test_client:
+    with TestClient(app, base_url="http://localhost") as test_client:
         yield test_client
 
 

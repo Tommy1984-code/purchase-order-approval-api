@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     root_path: str = ""
     api_v1_prefix: str = "/api/v1"
     docs_enabled: bool = True
+    docs_local_only: bool = True
 
     log_level: str = "INFO"
     log_format: Literal["json", "console"] = "console"
